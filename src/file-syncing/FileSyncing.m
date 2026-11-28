@@ -1,5 +1,6 @@
 #import "FileSyncing.h"
 
+#import "CSV.h"
 #import "FileSyncingDelegate.h"
 #import "FileSyncingState.h"
 #import "FileSystem.h"
@@ -15,17 +16,22 @@
 @interface FileSyncing (OnSerialQueue
 ) <NSURLSessionDelegate,
    NSURLSessionDataDelegate,
+   NSURLSessionDownloadDelegate,
    NSURLSessionTaskDelegate,
    ResolverDelegate>
 
 - (void)didFailToGetManifestWithError:(NSError *)error;
 
+- (void)didFinishSyncing;
+
 - (void)didGetManifest:(Manifest *)manifest;
 
-- (void)getManifestFromServerAtURL:(NSURL *)serverURL;
+- (void)getManifest;
 
 - (void)resolveFileShare:(FileShare *)fileShare
              withTimeout:(NSTimeInterval)timeout;
+
+- (void)writeLocalManifest;
 
 @end
 
@@ -44,6 +50,7 @@
 
     // objects below live on _serialQueue
     Resolver *_resolver;
+    NSURL *_serverURL;
     NSURLSessionDataTask *_manifestTask;
     NSMutableData *_manifestData;
     FileSyncingState *_state;
@@ -80,6 +87,7 @@
     NSString *identifier = NSStringFromClass([self class]);
     NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration
         backgroundSessionConfigurationWithIdentifier:identifier];
+    // TODO: set User-Agent header
     _session = [NSURLSession sessionWithConfiguration:configuration
                                              delegate:self
                                         delegateQueue:serialOperationQueue];
@@ -135,6 +143,15 @@
 }
 
 
+- (void)didFinishSyncing;
+{
+    dispatch_async(_delegateQueue, ^{
+        [self->_delegate fileSyncing:self
+            didSyncWithModifiedTrackCount:self->_state.modifiedTrackCount];
+    });
+}
+
+
 - (void)didGetManifest:(Manifest *)manifest;
 {
     dispatch_assert_queue(_serialQueue);
@@ -169,37 +186,45 @@
         }
     }
     _state.removedTracks = unremovedTracks;
+    [self writeLocalManifest];
 
-    NSData *localManifestCSV = _state.localManifest.csv;
-    NSError *error;
-    BOOL wrote = [_fileSystem writeData:localManifestCSV
-                                 toFile:_manifestPath
-                                  error:&error];
-    if (!wrote) {
-        dispatch_async(_delegateQueue, ^{
-            [self->_delegate fileSyncing:self
-                didFailToWriteManifestWithError:error];
-        });
-        return;
+    // TODO: for hundreds of tarballs, schedule download tasks in batches
+    NSURL *filesURL = _serverURL.filesURL;
+    for (NSNumber *tarballID in _state.tarballs) {
+        NSArray<TrackMetadata *> *tarball = _state.tarballs[tarballID];
+        NSMutableArray<NSArray<NSString *> *> *records =
+            [[NSMutableArray alloc] initWithCapacity:tarball.count + 1];
+        [records addObject:@[@"path"]];
+        for (TrackMetadata *trackMetadata in tarball) {
+            NSArray<NSString *> *record = @[trackMetadata.relativePath];
+            [records addObject:record];
+        }
+
+        NSMutableURLRequest *request =
+            [[NSMutableURLRequest alloc] initWithURL:filesURL];
+        request.HTTPMethod = @"POST";
+        request.HTTPBody = generateCSV(records);
+        NSAssert(request.HTTPBody, @"Expected to tarball to be valid CSV");
+
+        NSURLSessionDownloadTask *task =
+            [_session downloadTaskWithRequest:request];
+        task.taskDescription = tarballID.stringValue;
+        [task resume];
     }
-
-    // TODO: download tarballs, update local manifest after each download
-
-    dispatch_async(_delegateQueue, ^{
-        [self->_delegate fileSyncing:self
-            didSyncWithModifiedTrackCount:self->_state.modifiedTrackCount];
-    });
 }
 
 
-- (void)getManifestFromServerAtURL:(NSURL *)serverURL;
+- (void)getManifest;
 {
     dispatch_assert_queue(_serialQueue);
 
+    // TODO: use status enum instead to check this condition
+    // TODO: get rid of _manifestTask when status enum is in place
     NSAssert(!_manifestTask, @"Expected only one active manifest request");
 
     _manifestData = [NSMutableData new];
-    _manifestTask = [_session dataTaskWithURL:serverURL.manifestURL];
+    _manifestTask = [_session dataTaskWithURL:_serverURL.manifestURL];
+    _manifestTask.taskDescription = @"manifest";
     [_manifestTask resume];
 }
 
@@ -218,6 +243,22 @@
                                                       dns:self->_dns
                                                     clock:self->_clock];
     [self->_resolver start];
+}
+
+
+- (void)writeLocalManifest;
+{
+    NSData *localManifestCSV = _state.localManifest.csv;
+    NSError *error;
+    BOOL wrote = [_fileSystem writeData:localManifestCSV
+                                 toFile:_manifestPath
+                                  error:&error];
+    if (!wrote) {
+        dispatch_async(_delegateQueue, ^{
+            [self->_delegate fileSyncing:self
+                didFailToWriteManifestWithError:error];
+        });
+    }
 }
 
 
@@ -243,8 +284,60 @@
 {
     dispatch_assert_queue(_serialQueue);
 
+    // TODO: assert that the task description is @"manifest"
+    NSAssert(
+        [@"manifest" isEqualToString:dataTask.description],
+        @"Expected 'manifest' data task"
+    );
     NSAssert(_manifestData, @"Expected _manifestData");
     [_manifestData appendData:data];
+}
+
+
+#pragma NSURLSessionDownloadDelegate
+
+
+- (void)URLSession:(NSURLSession *)session
+                 downloadTask:(NSURLSessionDownloadTask *)downloadTask
+    didFinishDownloadingToURL:(NSURL *)location;
+{
+    dispatch_assert_queue(_serialQueue);
+
+    NSNumber *tarballID = @(downloadTask.description.intValue);
+    if (!tarballID.intValue) {
+        NSLog(
+            @"Invalid tarball ID for download task '%@'",
+            downloadTask.description
+        );
+        return;
+    }
+
+    NSArray<TrackMetadata *> *tarball = _state.tarballs[tarballID];
+    if (!tarball) {
+        NSLog(
+            @"Missing tarball ID for download task %@", downloadTask.description
+        );
+        return;
+    }
+
+    // untar `location` to music directory
+
+    [_state.localManifest addOrReplaceTracksFromArray:tarball];
+    [_state.tarballs removeObjectForKey:tarballID];
+
+    NSError *error;
+    BOOL wrote = [_fileSystem writeData:_state.localManifest.csv
+                                 toFile:_manifestPath
+                                  error:&error];
+    if (!wrote) {
+        NSLog(
+            @"Failed writing local manifest to '%@' after download task %@",
+            _manifestPath,
+            downloadTask.description
+        );
+    }
+
+    if (!_state.tarballs.count) [self didFinishSyncing];
 }
 
 
@@ -257,9 +350,9 @@
 {
     dispatch_assert_queue(_serialQueue);
 
-    // TODO: also handle `/files` tasks
+    BOOL isManifestTask = [@"manifest" isEqualToString:task.description];
+    if (isManifestTask) _manifestTask = nil;
 
-    _manifestTask = nil;
     if (error) {
         [self didFailToGetManifestWithError:error];
         return;
@@ -268,10 +361,15 @@
     NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)task.response;
     if (200 != httpResponse.statusCode) {
         NSError *httpError = [NSError httpStatusErrorForResponse:httpResponse];
-        [self didFailToGetManifestWithError:httpError];
+        if (isManifestTask) {
+            [self didFailToGetManifestWithError:httpError];
+        } else {
+            // TODO -didFailToDownloadTarballWithError:httpError
+        }
         return;
     }
 
+    if (!isManifestTask) return;
     NSError *parseError;
     Manifest *manifest = [[Manifest alloc] initWithCSV:_manifestData
                                                  error:&parseError];
@@ -298,7 +396,8 @@
     });
     _resolver = nil;
 
-    [self getManifestFromServerAtURL:url];
+    _serverURL = url;
+    [self getManifest];
 }
 
 

@@ -32,18 +32,25 @@ static FileSyncingState *state_with_file_system(FileSystemFake *fileSystem)
 }
 
 
-static Manifest *manifest_with_track(NSString *relativePath)
+static const unsigned long long megabyte = 1024ULL * 1024;
+static const NSUInteger serverFileHash = 7;
+
+
+static TrackMetadata *server_track(
+    NSString *relativePath, unsigned long long size
+)
 {
-    TrackMetadata *metadata =
-        [[TrackMetadata alloc] initWithRelativePath:relativePath
-                                               size:5
-                                           fileHash:7];
-    return [[Manifest alloc] initWithTrackMetadata:@[metadata]];
+    return [[TrackMetadata alloc] initWithRelativePath:relativePath
+                                                  size:size
+                                              fileHash:serverFileHash];
 }
 
 
-static const unsigned long long megabyte = 1024ULL * 1024;
-static const NSUInteger serverFileHash = 7;
+static Manifest *manifest_with_track(NSString *relativePath)
+{
+    return [[Manifest alloc]
+        initWithTrackMetadata:@[server_track(relativePath, 5)]];
+}
 
 
 static Manifest *server_manifest_with_sizes(
@@ -54,10 +61,7 @@ static Manifest *server_manifest_with_sizes(
     for (NSString *relativePath in sizesByPath) {
         unsigned long long size =
             sizesByPath[relativePath].unsignedLongLongValue;
-        [metadata addObject:[[TrackMetadata alloc]
-                                initWithRelativePath:relativePath
-                                                size:size
-                                            fileHash:serverFileHash]];
+        [metadata addObject:server_track(relativePath, size)];
     }
     return [[Manifest alloc] initWithTrackMetadata:metadata];
 }
@@ -221,9 +225,13 @@ static NSString *csv_text(Manifest *manifest)
                @"B.m4a": @5,
            })];
 
-    XCTAssertEqualObjects(
-        state.tarballs, (@{@1: @[@[@"A.m4a"], @[@"B.m4a"], @[@"C.m4a"]]})
-    );
+    XCTAssertEqualObjects(state.tarballs, (@{
+                              @1: @[
+                                  server_track(@"A.m4a", 5),
+                                  server_track(@"B.m4a", 5),
+                                  server_track(@"C.m4a", 5)
+                              ]
+                          }));
 }
 
 
@@ -240,10 +248,14 @@ static NSString *csv_text(Manifest *manifest)
                @"D.m4a": @5,
            })];
 
-    XCTAssertEqualObjects(
-        state.tarballs,
-        (@{@1: @[@[@"A.m4a"], @[@"B.m4a"], @[@"C.m4a"], @[@"D.m4a"]]})
-    );
+    XCTAssertEqualObjects(state.tarballs, (@{
+                              @1: @[
+                                  server_track(@"A.m4a", 5),
+                                  server_track(@"B.m4a", 5),
+                                  server_track(@"C.m4a", 5),
+                                  server_track(@"D.m4a", 5)
+                              ]
+                          }));
 }
 
 
@@ -255,7 +267,9 @@ static NSString *csv_text(Manifest *manifest)
 
     [state updateWithServerManifest:manifest_with_track(@"Added.m4a")];
 
-    XCTAssertEqualObjects(state.tarballs, (@{@1: @[@[@"Added.m4a"]]}));
+    XCTAssertEqualObjects(
+        state.tarballs, (@{@1: @[server_track(@"Added.m4a", 5)]})
+    );
 }
 
 
@@ -268,7 +282,12 @@ static NSString *csv_text(Manifest *manifest)
                @"B.m4a": @(40 * megabyte),
            })];
 
-    XCTAssertEqualObjects(state.tarballs, (@{@1: @[@[@"A.m4a"], @[@"B.m4a"]]}));
+    XCTAssertEqualObjects(state.tarballs, (@{
+                              @1: @[
+                                  server_track(@"A.m4a", 60 * megabyte),
+                                  server_track(@"B.m4a", 40 * megabyte)
+                              ]
+                          }));
 }
 
 
@@ -282,9 +301,13 @@ static NSString *csv_text(Manifest *manifest)
                @"C.m4a": @(10 * megabyte),
            })];
 
-    XCTAssertEqualObjects(
-        state.tarballs, (@{@1: @[@[@"A.m4a"]], @2: @[@[@"B.m4a"], @[@"C.m4a"]]})
-    );
+    XCTAssertEqualObjects(state.tarballs, (@{
+                              @1: @[server_track(@"A.m4a", 60 * megabyte)],
+                              @2: @[
+                                  server_track(@"B.m4a", 40 * megabyte + 1),
+                                  server_track(@"C.m4a", 10 * megabyte)
+                              ]
+                          }));
 }
 
 
@@ -298,10 +321,11 @@ static NSString *csv_text(Manifest *manifest)
                @"C.m4a": @5,
            })];
 
-    XCTAssertEqualObjects(
-        state.tarballs,
-        (@{@1: @[@[@"A.m4a"]], @2: @[@[@"B.m4a"]], @3: @[@[@"C.m4a"]]})
-    );
+    XCTAssertEqualObjects(state.tarballs, (@{
+                              @1: @[server_track(@"A.m4a", 5)],
+                              @2: @[server_track(@"B.m4a", 150 * megabyte)],
+                              @3: @[server_track(@"C.m4a", 5)]
+                          }));
 }
 
 
@@ -316,9 +340,10 @@ static NSString *csv_text(Manifest *manifest)
                @"B.m4a": @(60 * megabyte),
            })];
 
-    XCTAssertEqualObjects(
-        state.tarballs, (@{@1: @[@[@"A.m4a"]], @2: @[@[@"B.m4a"]]})
-    );
+    XCTAssertEqualObjects(state.tarballs, (@{
+                              @1: @[server_track(@"A.m4a", 60 * megabyte)],
+                              @2: @[server_track(@"B.m4a", 60 * megabyte)]
+                          }));
 }
 
 
@@ -329,7 +354,9 @@ static NSString *csv_text(Manifest *manifest)
 
     [state updateWithServerManifest:manifest_with_track(@"Later.m4a")];
 
-    XCTAssertEqualObjects(state.tarballs, (@{@1: @[@[@"Later.m4a"]]}));
+    XCTAssertEqualObjects(
+        state.tarballs, (@{@1: @[server_track(@"Later.m4a", 5)]})
+    );
 }
 
 

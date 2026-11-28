@@ -1,7 +1,5 @@
 #import <Foundation/Foundation.h>
 
-#import "CSV.h"
-
 
 @protocol FileSystem;
 
@@ -20,7 +18,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSArray<TrackMetadata *> *addedTracks;
 @property (nonatomic, copy) NSArray<TrackMetadata *> *changedTracks;
 @property (nonatomic, readonly)
-    NSMutableDictionary<NSNumber *, CSVRecords> *tarballs;
+    NSMutableDictionary<NSNumber *, NSArray<TrackMetadata *> *> *tarballs;
 @property (nonatomic, readonly) NSUInteger modifiedTrackCount;
 
 - (instancetype)initWithLocalManifestPath:(NSURL *)localManifestPath

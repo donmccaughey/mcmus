@@ -51,11 +51,11 @@ static const unsigned long long maxTarballSize = 100ULL * 1024 * 1024;
 }
 
 
-- (NSMutableDictionary<NSNumber *, CSVRecords> *)makeTarballs;
+- (NSMutableDictionary<NSNumber *, NSArray<TrackMetadata *> *> *)makeTarballs;
 {
-    NSMutableDictionary<NSNumber *, CSVRecords> *tarballs =
+    NSMutableDictionary<NSNumber *, NSArray<TrackMetadata *> *> *tarballs =
         [NSMutableDictionary new];
-    NSMutableArray<CSVRecord> *tarball = [NSMutableArray new];
+    NSMutableArray<TrackMetadata *> *tarball = [NSMutableArray new];
     unsigned long long tarballSize = 0;
     int tarballID = 1;
 
@@ -67,8 +67,7 @@ static const unsigned long long maxTarballSize = 100ULL * 1024 * 1024;
             tarballSize = 0;
             ++tarballID;
         }
-        CSVRecord record = @[download.relativePath];
-        [tarball addObject:record];
+        [tarball addObject:download];
         tarballSize += download.size;
     }
     if (tarball.count) tarballs[@(tarballID)] = tarball;

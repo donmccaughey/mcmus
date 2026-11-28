@@ -14,6 +14,8 @@ NS_ASSUME_NONNULL_BEGIN
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
+- (BOOL)isEqualToTrackMetadata:(TrackMetadata *)other;
+
 @end
 
 NS_ASSUME_NONNULL_END

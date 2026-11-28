@@ -1367,6 +1367,7 @@
 			membershipExceptions = (
 				"file-transfer/LoadTrackMetadataTests.m",
 				"file-transfer/ManifestTests.m",
+				"file-transfer/TrackMetadataTests.m",
 			);
 			target = D4F7A00030D100000000000B /* file-transfer-tests */;
 		};
