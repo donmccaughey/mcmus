@@ -6,23 +6,13 @@
 #import "archive_entry.h"
 
 
-NSErrorDomain const TarballErrorDomain = @"TarballErrorDomain";
-
 static const NSUInteger maxBufferLength = 64 * 1024;
 static const NSUInteger readBufferLength = 1024 * 1024;
 
 
-static NSError *tarball_error(TarballErrorCode code, NSString *description)
-{
-    return [NSError errorWithDomain:TarballErrorDomain
-                               code:code
-                           userInfo:@{NSLocalizedDescriptionKey: description}];
-}
-
-
 static NSError *finished_error(void)
 {
-    return tarball_error(
+    return tarballError(
         TarballErrorCodeFinished, @"The tarball is already complete."
     );
 }
@@ -31,7 +21,7 @@ static NSError *finished_error(void)
 static NSError *archive_error(struct archive *_Nullable archive)
 {
     const char *message = archive ? archive_error_string(archive) : NULL;
-    return tarball_error(
+    return tarballError(
         TarballErrorCodeArchiveFailed,
         message ? @(message) : @"The tar archive could not be written."
     );
@@ -40,7 +30,7 @@ static NSError *archive_error(struct archive *_Nullable archive)
 
 static NSError *file_too_short_error(TarballEntry *entry)
 {
-    return tarball_error(
+    return tarballError(
         TarballErrorCodeFileTooShort,
         [NSString stringWithFormat:@"%@ is shorter than %llu bytes.",
                                    entry.relativePath,

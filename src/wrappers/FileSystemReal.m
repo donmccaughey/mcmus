@@ -73,6 +73,59 @@ static BOOL posixFailure(NSURL *url, NSError **error)
 
 @end
 
+@interface FileWriterReal : NSObject <FileWriter>
+
+- (instancetype)initWithFile:(int)file url:(NSURL *)url;
+
+@end
+
+@implementation FileWriterReal {
+    int _file;
+    NSURL *_url;
+}
+
+- (instancetype)initWithFile:(int)file url:(NSURL *)url;
+{
+    self = [super init];
+    if (!self) return nil;
+
+    _file = file;
+    _url = url;
+
+    return self;
+}
+
+- (void)dealloc;
+{
+    [self closeAndReturnError:NULL];
+}
+
+- (BOOL)writeBytes:(const void *)bytes
+            length:(size_t)length
+             error:(NSError **)error;
+{
+    const uint8_t *next = bytes;
+    size_t remaining = length;
+    while (remaining) {
+        ssize_t count = write(_file, next, remaining);
+        if (count < 0 && errno == EINTR) continue;
+        if (count < 0) return posixFailure(_url, error);
+        next += count;
+        remaining -= (size_t)count;
+    }
+    return YES;
+}
+
+- (BOOL)closeAndReturnError:(NSError **)error;
+{
+    if (_file < 0) return YES;
+    int status = close(_file);
+    _file = -1;
+    return 0 == status ? YES : posixFailure(_url, error);
+}
+
+@end
+
 @implementation FileSystemReal
 
 - (nullable NSURL *)getMusicDirectoryURLAndReturnError:(NSError **)error
@@ -195,6 +248,18 @@ static BOOL posixFailure(NSURL *url, NSError **error)
         return nil;
     }
     return [[FileReaderReal alloc] initWithFile:file url:url];
+}
+
+- (nullable id<FileWriter>)openFileForWriting:(NSURL *)url
+                                        error:(NSError **)error;
+{
+    int flags = O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC;
+    int file = open(url.fileSystemRepresentation, flags, 0644);
+    if (file < 0) {
+        posixFailure(url, error);
+        return nil;
+    }
+    return [[FileWriterReal alloc] initWithFile:file url:url];
 }
 
 - (BOOL)writeData:(NSData *)data toFile:(NSURL *)url error:(NSError **)error;

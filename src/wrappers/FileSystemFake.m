@@ -108,6 +108,58 @@ static void fail(NSString *path, NSError **error)
 
 @end
 
+@interface FileWriterFake : NSObject <FileWriter>
+
+- (instancetype
+)initWithPath:(NSString *)path
+    writtenFiles:(NSMutableDictionary<NSString *, NSData *> *)writtenFiles
+           error:(nullable NSError *)error;
+
+@end
+
+@implementation FileWriterFake {
+    NSString *_path;
+    NSMutableDictionary<NSString *, NSData *> *_writtenFiles;
+    NSError *_error;
+    NSMutableData *_contents;
+}
+
+- (instancetype
+)initWithPath:(NSString *)path
+    writtenFiles:(NSMutableDictionary<NSString *, NSData *> *)writtenFiles
+           error:(nullable NSError *)error;
+{
+    self = [super init];
+    if (!self) return nil;
+
+    _path = [path copy];
+    _writtenFiles = writtenFiles;
+    _error = error;
+    _contents = [NSMutableData data];
+
+    return self;
+}
+
+- (BOOL)writeBytes:(const void *)bytes
+            length:(size_t)length
+             error:(NSError **)error;
+{
+    if (_error) {
+        if (error) *error = _error;
+        return NO;
+    }
+    [_contents appendBytes:bytes length:length];
+    return YES;
+}
+
+- (BOOL)closeAndReturnError:(NSError **)error;
+{
+    _writtenFiles[_path] = [_contents copy];
+    return YES;
+}
+
+@end
+
 @implementation FileSystemFake {
     NSMutableArray<FileSystemFakeEntry *> *_entries;
     NSMutableArray<NSString *> *_bookmarked;
@@ -115,6 +167,7 @@ static void fail(NSString *path, NSError **error)
     NSMutableArray<NSString *> *_stopped;
     NSMutableArray<NSString *> *_clonedSources;
     NSMutableArray<NSString *> *_clonedDestinations;
+    NSMutableArray<NSString *> *_createdDirectories;
     NSMutableDictionary<NSString *, NSData *> *_writtenFiles;
     NSMutableArray<NSString *> *_removedPaths;
 }
@@ -129,6 +182,8 @@ static void fail(NSString *path, NSError **error)
         _unsizeableFiles = [NSSet set];
         _unreadableFiles = [NSSet set];
         _unreadableAfterOpenFiles = [NSSet set];
+        _unwritableFiles = [NSSet set];
+        _unwritableAfterOpenFiles = [NSSet set];
         _uncreatableDirectories = [NSSet set];
         _unbookmarkablePaths = [NSSet set];
         _unresolvableBookmarks = [NSSet set];
@@ -139,6 +194,7 @@ static void fail(NSString *path, NSError **error)
         _stopped = [NSMutableArray array];
         _clonedSources = [NSMutableArray array];
         _clonedDestinations = [NSMutableArray array];
+        _createdDirectories = [NSMutableArray array];
         _writtenFiles = [NSMutableDictionary dictionary];
         _removedPaths = [NSMutableArray array];
     }
@@ -178,6 +234,11 @@ static void fail(NSString *path, NSError **error)
 - (NSArray<NSString *> *)clonedDestinations
 {
     return [_clonedDestinations copy];
+}
+
+- (NSArray<NSString *> *)createdDirectories
+{
+    return [_createdDirectories copy];
 }
 
 - (NSDictionary<NSString *, NSData *> *)writtenFiles
@@ -271,6 +332,7 @@ static void fail(NSString *path, NSError **error)
         fail(url.path, error);
         return NO;
     }
+    [_createdDirectories addObject:url.path];
     return YES;
 }
 
@@ -379,6 +441,21 @@ static void fail(NSString *path, NSError **error)
         }
     }
     return nil;
+}
+
+- (nullable id<FileWriter>)openFileForWriting:(NSURL *)url
+                                        error:(NSError **)error;
+{
+    if ([_unwritableFiles containsObject:url.path]) {
+        fail(url.path, error);
+        return nil;
+    }
+    NSError *writeError = [_unwritableAfterOpenFiles containsObject:url.path]
+        ? operationFailed(url.path)
+        : nil;
+    return [[FileWriterFake alloc] initWithPath:url.path
+                                   writtenFiles:_writtenFiles
+                                          error:writeError];
 }
 
 - (BOOL)writeData:(NSData *)data toFile:(NSURL *)url error:(NSError **)error;

@@ -54,6 +54,9 @@ typedef NS_ENUM(NSInteger, FileSystemFakeKind) {
 @property (nonatomic, copy) NSSet<NSString *> *unreadableFiles;
 // These files open for reading but every read from them fails.
 @property (nonatomic, copy) NSSet<NSString *> *unreadableAfterOpenFiles;
+@property (nonatomic, copy) NSSet<NSString *> *unwritableFiles;
+// These files open for writing but every write to them fails.
+@property (nonatomic, copy) NSSet<NSString *> *unwritableAfterOpenFiles;
 @property (nonatomic, copy) NSSet<NSString *> *uncreatableDirectories;
 @property (nonatomic, copy) NSSet<NSString *> *unbookmarkablePaths;
 @property (nonatomic, copy) NSSet<NSString *> *unresolvableBookmarks;
@@ -66,6 +69,8 @@ typedef NS_ENUM(NSInteger, FileSystemFakeKind) {
 @property (nonatomic, readonly, copy) NSArray<NSString *> *stopped;
 @property (nonatomic, readonly, copy) NSArray<NSString *> *clonedSources;
 @property (nonatomic, readonly, copy) NSArray<NSString *> *clonedDestinations;
+@property (nonatomic, readonly, copy) NSArray<NSString *> *createdDirectories;
+// A file opened for writing appears here once its writer is closed.
 @property (nonatomic, readonly, copy)
     NSDictionary<NSString *, NSData *> *writtenFiles;
 @property (nonatomic, readonly, copy) NSArray<NSString *> *removedPaths;

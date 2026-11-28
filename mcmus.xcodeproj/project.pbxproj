@@ -1092,11 +1092,17 @@
 			membershipExceptions = (
 				tarball/TarballEntry.h,
 				tarball/TarballEntry.m,
+				tarball/TarballError.h,
+				tarball/TarballError.m,
+				tarball/TarballReader.h,
+				tarball/TarballReader.m,
 				tarball/TarballWriter.h,
 				tarball/TarballWriter.m,
 			);
 			publicHeaders = (
 				tarball/TarballEntry.h,
+				tarball/TarballError.h,
+				tarball/TarballReader.h,
 				tarball/TarballWriter.h,
 			);
 			target = D47A2B0030B100000000000A /* tarball */;
@@ -1104,6 +1110,7 @@
 		D47A2B0030B1000000000006 /* Exceptions for "src" folder in "tarball-tests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				tarball/TarballReaderTests.m,
 				tarball/TarballWriterTests.m,
 			);
 			target = D47A2B0030B100000000000B /* tarball-tests */;
@@ -1190,6 +1197,7 @@
 				wrappers/ClockRealTests.m,
 				wrappers/DNSRealTests.m,
 				wrappers/FileSystemDemoTests.m,
+				wrappers/FileSystemRealTests.m,
 				wrappers/NetworkRealTests.m,
 			);
 			target = D4C0FFEE30A3000000000017 /* wrappers-tests */;

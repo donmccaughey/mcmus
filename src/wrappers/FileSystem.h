@@ -40,6 +40,15 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
+@protocol FileWriter <NSObject>
+
+- (BOOL)writeBytes:(const void *)bytes
+            length:(size_t)length
+             error:(NSError **)error;
+- (BOOL)closeAndReturnError:(NSError **)error;
+
+@end
+
 @protocol FileSystem <NSObject>
 
 - (nullable NSURL *)getMusicDirectoryURLAndReturnError:(NSError **)error;
@@ -59,6 +68,9 @@ NS_ASSUME_NONNULL_BEGIN
           chunks:(void(NS_NOESCAPE ^)(const void *bytes, size_t length))chunk
            error:(NSError **)error;
 - (nullable id<FileReader>)openFileForReading:(NSURL *)url
+                                        error:(NSError **)error;
+// Creates the file, or empties it when it already exists.
+- (nullable id<FileWriter>)openFileForWriting:(NSURL *)url
                                         error:(NSError **)error;
 - (BOOL)writeData:(NSData *)data toFile:(NSURL *)url error:(NSError **)error;
 - (BOOL)removeItemAtURL:(NSURL *)URL error:(NSError **)error;

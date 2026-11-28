@@ -1,19 +1,12 @@
 #import <Foundation/Foundation.h>
 
+#import "TarballError.h"
+
 @class TarballEntry;
 @protocol FileSystem;
 
 
 NS_ASSUME_NONNULL_BEGIN
-
-
-extern NSErrorDomain const TarballErrorDomain;
-
-typedef NS_ENUM(NSInteger, TarballErrorCode) {
-    TarballErrorCodeFinished = 1,
-    TarballErrorCodeArchiveFailed,
-    TarballErrorCodeFileTooShort,
-};
 
 
 // Generates a GNU format tar file a buffer at a time. A writer makes one tar

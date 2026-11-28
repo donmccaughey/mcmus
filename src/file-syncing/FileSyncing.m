@@ -9,6 +9,7 @@
 #import "NSURL+FileSyncing.h"
 #import "Resolver.h"
 #import "ResolverDelegate.h"
+#import "TarballReader.h"
 #import "TrackMetadata.h"
 
 
@@ -30,6 +31,9 @@
 
 - (void)resolveFileShare:(FileShare *)fileShare
              withTimeout:(NSTimeInterval)timeout;
+
+- (NSArray<TrackMetadata *> *)untarTracks:(NSArray<TrackMetadata *> *)tracks
+                              fromTarball:(NSURL *)tarball;
 
 - (void)writeLocalManifest;
 
@@ -188,6 +192,12 @@
     _state.removedTracks = unremovedTracks;
     [self writeLocalManifest];
 
+    // Syncing otherwise finishes when the last tarball has downloaded.
+    if (!_state.tarballs.count) {
+        [self didFinishSyncing];
+        return;
+    }
+
     // TODO: for hundreds of tarballs, schedule download tasks in batches
     NSURL *filesURL = _serverURL.filesURL;
     for (NSNumber *tarballID in _state.tarballs) {
@@ -203,6 +213,8 @@
         NSMutableURLRequest *request =
             [[NSMutableURLRequest alloc] initWithURL:filesURL];
         request.HTTPMethod = @"POST";
+        [request setValue:@"text/csv;charset=UTF-8"
+            forHTTPHeaderField:@"Content-Type"];
         request.HTTPBody = generateCSV(records);
         NSAssert(request.HTTPBody, @"Expected to tarball to be valid CSV");
 
@@ -246,6 +258,31 @@
 }
 
 
+// A track that fails to extract is left out, so it stays out of the local
+// manifest and the next sync downloads it again.
+- (NSArray<TrackMetadata *> *)untarTracks:(NSArray<TrackMetadata *> *)tracks
+                              fromTarball:(NSURL *)tarball;
+{
+    dispatch_assert_queue(_serialQueue);
+
+    TarballReader *reader = [[TarballReader alloc] initWithTarball:tarball
+                                                     baseDirectory:_musicDir
+                                                        fileSystem:_fileSystem];
+    NSError *error;
+    if (![reader extractAndReturnError:&error]) {
+        NSLog(@"Failed to untar '%@': %@", tarball.path, error);
+    }
+
+    NSSet<NSString *> *extractedPaths =
+        [NSSet setWithArray:reader.extractedPaths];
+    NSPredicate *wasExtracted = [NSPredicate
+        predicateWithBlock:^BOOL(TrackMetadata *track, NSDictionary *bindings) {
+            return [extractedPaths containsObject:track.relativePath];
+        }];
+    return [tracks filteredArrayUsingPredicate:wasExtracted];
+}
+
+
 - (void)writeLocalManifest;
 {
     NSData *localManifestCSV = _state.localManifest.csv;
@@ -284,9 +321,8 @@
 {
     dispatch_assert_queue(_serialQueue);
 
-    // TODO: assert that the task description is @"manifest"
     NSAssert(
-        [@"manifest" isEqualToString:dataTask.description],
+        [@"manifest" isEqualToString:dataTask.taskDescription],
         @"Expected 'manifest' data task"
     );
     NSAssert(_manifestData, @"Expected _manifestData");
@@ -303,11 +339,11 @@
 {
     dispatch_assert_queue(_serialQueue);
 
-    NSNumber *tarballID = @(downloadTask.description.intValue);
+    NSNumber *tarballID = @(downloadTask.taskDescription.intValue);
     if (!tarballID.intValue) {
         NSLog(
             @"Invalid tarball ID for download task '%@'",
-            downloadTask.description
+            downloadTask.taskDescription
         );
         return;
     }
@@ -315,27 +351,24 @@
     NSArray<TrackMetadata *> *tarball = _state.tarballs[tarballID];
     if (!tarball) {
         NSLog(
-            @"Missing tarball ID for download task %@", downloadTask.description
+            @"Missing tarball ID for download task %@",
+            downloadTask.taskDescription
         );
         return;
     }
 
-    // untar `location` to music directory
+    // A failed request also downloads a file, holding the server's error
+    // message; `URLSession:task:didCompleteWithError:` reports the failure.
+    NSHTTPURLResponse *httpResponse =
+        (NSHTTPURLResponse *)downloadTask.response;
+    if (200 != httpResponse.statusCode) return;
 
-    [_state.localManifest addOrReplaceTracksFromArray:tarball];
+    // The session deletes `location` when this method returns.
+    NSArray<TrackMetadata *> *untarredTracks = [self untarTracks:tarball
+                                                     fromTarball:location];
+    [_state.localManifest addOrReplaceTracksFromArray:untarredTracks];
     [_state.tarballs removeObjectForKey:tarballID];
-
-    NSError *error;
-    BOOL wrote = [_fileSystem writeData:_state.localManifest.csv
-                                 toFile:_manifestPath
-                                  error:&error];
-    if (!wrote) {
-        NSLog(
-            @"Failed writing local manifest to '%@' after download task %@",
-            _manifestPath,
-            downloadTask.description
-        );
-    }
+    [self writeLocalManifest];
 
     if (!_state.tarballs.count) [self didFinishSyncing];
 }
@@ -350,7 +383,7 @@
 {
     dispatch_assert_queue(_serialQueue);
 
-    BOOL isManifestTask = [@"manifest" isEqualToString:task.description];
+    BOOL isManifestTask = [@"manifest" isEqualToString:task.taskDescription];
     if (isManifestTask) _manifestTask = nil;
 
     if (error) {

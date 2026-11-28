@@ -246,6 +246,13 @@ static void index_directory(
 }
 
 
+- (nullable id<FileWriter>)openFileForWriting:(NSURL *)url
+                                        error:(NSError **)error;
+{
+    return [_fileSystem openFileForWriting:url error:error];
+}
+
+
 - (BOOL)writeData:(NSData *)data toFile:(NSURL *)url error:(NSError **)error;
 {
     return [_fileSystem writeData:data toFile:url error:error];
