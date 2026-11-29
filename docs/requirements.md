@@ -1302,19 +1302,82 @@ request failed or non-zero otherwise.
 
 # File syncing
 
-TODO: redesign to support background URL sessions on iOS.
+The file syncing module shall consist of the file share finder, the file syncing
+object and supporting code.
 
-The file syncing module shall consist of the file syncing object and supporting
-code.
+The **file share finder** is an object that locates file sharing services with
+the service name `_mcmus._tcp` on the local network using Bonjour.
+
+A **file share** is an object that holds the service information returned by
+Bonjour.
+
+
+## File share finder
+
+The file share finder shall accept a timeout in seconds at initialization.
+
+The file share finder shall use a delegate interface to inform the caller of
+success or failure events.
+
+The file share finder shall return a list of file shares via the delegate
+interface on success. The file shares list may be empty if no file shares are
+active on the local network. The file shares list may contain file share objects
+that differ only by interface index.
+
+The file share finder shall accept a delegate and a delegate queue at
+initialization.
+
+The file share finder shall call all delegate methods asynchronously on the
+delegate queue.
+
+The file share finder shall accept a serial queue at initialization.
+
+The file share finder shall do all processing except calling delegate methods on
+the serial queue.
+
+The file share finder shall accept a DNS wrapper object at initialization.
+
+The DNS wrapper shall wrap all DNS service functions required for Bonjour
+browsing.
+
+The file share finder shall accept a clock wrapper object at initialization.
+
+The clock wrapper shall wrap all timer functions required to implement an
+asynchronous timeout while browsing for Bonjour services.
+
+
+## File syncing object
 
 The **file syncing object** shall define the high level interface between the
-app and code running on the file syncing queue.
-
-The file syncing object shall run on the app's main thread.
+app and background file syncing operations.
 
 The file syncing object shall have an initializer that takes the music root
-directory, the manifest CSV file path and the working directory and returns a
-file syncing client in the ready state.
+directory, the working directory, the manifest CSV file path and the client name
+at initialization.
+
+The file syncing object shall use a delegate interface to inform the caller of
+success, progress and failure events.
+
+When syncing begins, the file syncing object shall return the total number of
+tracks to be modified via the delegate interface.
+
+While syncing, the file syncing object shall periodically return the number of
+tracks synced so far via the delegate interface.
+
+The file syncing object shall accept a delegate and a delegate queue at
+initialization.
+
+The file syncing object shall call all delegate methods asynchronously on the
+delegate queue.
+
+The file syncing object shall accept a serial queue at initialization.
+
+The file syncing object shall do all processing except calling delegate methods
+on the serial queue.
+
+
+TODO: rewrite sections below
+
 
 The **file syncing client**
 
