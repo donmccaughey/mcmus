@@ -17,7 +17,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface FileSharingThread : NSThread <FileSharingService>
 
-- (instancetype)initWithFileSystem:(id<FileSystem>)fileSystem
+- (instancetype)initWithServerName:(NSString *)serverName
+                        fileSystem:(id<FileSystem>)fileSystem
                            network:(id<Network>)network
                              clock:(id<Clock>)clock
                             client:(nullable id<FileSharingClient>)client

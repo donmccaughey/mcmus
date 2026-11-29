@@ -30,7 +30,29 @@ static void set_header(
 }
 
 
+// CFHTTPMessage writes header values as Latin-1 and cuts a value short at the
+// first character Latin-1 lacks, such as the curly apostrophe in "Don’s Mac".
+// Presenting each UTF-8 byte as a Latin-1 character puts UTF-8 on the wire.
+static NSString *utf8_header_value(NSString *value)
+{
+    NSData *utf8 = [value dataUsingEncoding:NSUTF8StringEncoding];
+    return [[NSString alloc] initWithData:utf8
+                                 encoding:NSISOLatin1StringEncoding];
+}
+
+
+// A line break in a header value makes CFHTTPMessage drop every header.
+static NSString *without_control_characters(NSString *value)
+{
+    NSArray<NSString *> *parts =
+        [value componentsSeparatedByCharactersInSet:NSCharacterSet
+                                                        .controlCharacterSet];
+    return [parts componentsJoinedByString:@""];
+}
+
+
 static CFHTTPMessageRef create_response_message(
+    NSString *serverName,
     HTTPStatus status,
     NSString *contentType,
     unsigned long long contentLength,
@@ -42,6 +64,11 @@ static CFHTTPMessageRef create_response_message(
         status,
         (__bridge CFStringRef)status_description(status),
         kCFHTTPVersion1_1
+    );
+    set_header(
+        message,
+        @"Server",
+        utf8_header_value(without_control_characters(serverName))
     );
     set_header(message, @"Content-Type", contentType);
     set_header(
@@ -64,6 +91,7 @@ static NSData *serialize_and_release(CFHTTPMessageRef message)
 
 
 NSData *makeHTTPResponse(
+    NSString *serverName,
     HTTPStatus status,
     NSString *contentType,
     NSData *body,
@@ -71,7 +99,7 @@ NSData *makeHTTPResponse(
 )
 {
     CFHTTPMessageRef message = create_response_message(
-        status, contentType, body.length, closesConnection
+        serverName, status, contentType, body.length, closesConnection
     );
     CFHTTPMessageSetBody(message, (__bridge CFDataRef)body);
     return serialize_and_release(message);
@@ -79,10 +107,14 @@ NSData *makeHTTPResponse(
 
 
 NSData *makeHTTPTextResponse(
-    HTTPStatus status, NSString *text, BOOL closesConnection
+    NSString *serverName,
+    HTTPStatus status,
+    NSString *text,
+    BOOL closesConnection
 )
 {
     return makeHTTPResponse(
+        serverName,
         status,
         @"text/plain;charset=UTF-8",
         [text dataUsingEncoding:NSUTF8StringEncoding],
@@ -92,6 +124,7 @@ NSData *makeHTTPTextResponse(
 
 
 NSData *makeHTTPResponseHeader(
+    NSString *serverName,
     HTTPStatus status,
     NSString *contentType,
     unsigned long long contentLength,
@@ -99,7 +132,7 @@ NSData *makeHTTPResponseHeader(
 )
 {
     return serialize_and_release(create_response_message(
-        status, contentType, contentLength, closesConnection
+        serverName, status, contentType, contentLength, closesConnection
     ));
 }
 

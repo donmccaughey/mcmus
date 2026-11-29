@@ -53,6 +53,7 @@
     return
         [[FileSharing alloc] initWithMusicRootDirectoryURL:musicRootDirectoryURL
                                        workingDirectoryURL:workingDirectoryURL
+                                                serverName:@"Test Server"
                                                 fileSystem:_fileSystem
                                                    network:_network
                                                      clock:[ClockFake new]];

@@ -81,6 +81,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     Manifest *_manifest;
     NSURL *_musicLibraryDir;
     time_t _snapshotTime;
+    NSString *_serverName;
     id<NetworkListener> _Nullable _listener;
     id<NetworkAdvertisement> _Nullable _advertisement;
     NSMutableArray<FileSharingConnection *> *_connections;
@@ -95,7 +96,8 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
                      fileSystem:(id<FileSystem>)fileSystem
                        manifest:(Manifest *)manifest
           musicLibraryDirectory:(NSURL *)musicLibraryDir
-                   snapshotTime:(time_t)snapshotTime;
+                   snapshotTime:(time_t)snapshotTime
+                     serverName:(NSString *)serverName;
 {
     self = [super init];
     if (!self) return nil;
@@ -106,6 +108,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     _manifest = manifest;
     _musicLibraryDir = musicLibraryDir;
     _snapshotTime = snapshotTime;
+    _serverName = [serverName copy];
     _connections = [NSMutableArray new];
 
     return self;
@@ -294,23 +297,26 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 {
     if (connection.isOverClientLimit) {
         return makeHTTPTextResponse(
-            HTTPStatusTooManyRequests, @"Too many connections", YES
+            _serverName, HTTPStatusTooManyRequests, @"Too many connections", YES
         );
     }
     if (!request) {
         return makeHTTPTextResponse(
-            HTTPStatusBadRequest, @"Invalid request", YES
+            _serverName, HTTPStatusBadRequest, @"Invalid request", YES
         );
     }
     BOOL isWaiting = FileSharingServerStateWaitingForClient == _state;
     if (!isWaiting && ![connection.clientAddress isEqual:_clientAddress]) {
         return makeHTTPTextResponse(
-            HTTPStatusServiceUnavailable, @"Max clients connected", YES
+            _serverName,
+            HTTPStatusServiceUnavailable,
+            @"Max clients connected",
+            YES
         );
     }
     if (!device_name(request.userAgent)) {
         return makeHTTPTextResponse(
-            HTTPStatusBadRequest, @"Missing User-Agent header", YES
+            _serverName, HTTPStatusBadRequest, @"Missing User-Agent header", YES
         );
     }
     return nil;
@@ -322,12 +328,14 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     BOOL closes = request.closesConnection;
     NSString *allowedMethod = allowed_method(request.path);
     if (!allowedMethod) {
-        [connection respond:makeHTTPTextResponse(
-                                HTTPStatusNotFound, @"Not found", closes
-                            )
-                    closing:closes];
+        [connection
+            respond:makeHTTPTextResponse(
+                        _serverName, HTTPStatusNotFound, @"Not found", closes
+                    )
+            closing:closes];
     } else if (![request.method isEqual:allowedMethod]) {
         [connection respond:makeHTTPTextResponse(
+                                _serverName,
                                 HTTPStatusMethodNotAllowed,
                                 @"Method not allowed",
                                 closes
@@ -337,6 +345,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
         [self respondWithFilesTo:request on:connection];
     } else {
         [connection respond:makeHTTPResponse(
+                                _serverName,
                                 HTTPStatusOK,
                                 @"text/csv;charset=UTF-8",
                                 _manifest.csv,
@@ -355,11 +364,13 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     NSArray<TarballEntry *> *entries =
         parseTarballRequest(request, _manifest, _snapshotTime, &error);
     if (!entries) {
-        [connection
-            respond:makeHTTPTextResponse(
-                        HTTPStatusBadRequest, error.localizedDescription, closes
-                    )
-            closing:closes];
+        [connection respond:makeHTTPTextResponse(
+                                _serverName,
+                                HTTPStatusBadRequest,
+                                error.localizedDescription,
+                                closes
+                            )
+                    closing:closes];
         return;
     }
 
@@ -370,15 +381,18 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     unsigned long long tarballSize = writer.tarballSize;
     if (!tarballSize) {
         os_log_error(server_log(), "Tarball size cannot be calculated");
-        [connection
-            respond:makeHTTPTextResponse(
-                        HTTPStatusInternalServerError, @"Tarball failed", closes
-                    )
-            closing:closes];
+        [connection respond:makeHTTPTextResponse(
+                                _serverName,
+                                HTTPStatusInternalServerError,
+                                @"Tarball failed",
+                                closes
+                            )
+                    closing:closes];
         return;
     }
 
     [connection respondWithHeader:makeHTTPResponseHeader(
+                                      _serverName,
                                       HTTPStatusOK,
                                       @"application/x-tar",
                                       tarballSize,

@@ -210,7 +210,8 @@ static NSUInteger count_of(NSString *part, NSString *text)
                                               fileSystem:_fileSystem
                                                 manifest:make_manifest()
                                    musicLibraryDirectory:snapshot_directory()
-                                            snapshotTime:snapshotTime];
+                                            snapshotTime:snapshotTime
+                                              serverName:@"Test Server"];
     NSMutableArray<NSString *> *events = [NSMutableArray new];
     _events = events;
     _server.onAdvertised = ^(NSString *shareName) {
@@ -255,6 +256,9 @@ static NSUInteger count_of(NSString *part, NSString *text)
 {
     NSString *response = connection.sentText;
     XCTAssertTrue([response hasPrefix:statusLine], @"%@", response);
+    XCTAssertTrue(
+        [response containsString:@"Server: Test Server\r\n"], @"%@", response
+    );
     XCTAssertTrue(
         [response containsString:@"Content-Type: text/plain;charset=UTF-8\r\n"],
         @"%@",
@@ -378,6 +382,9 @@ static NSUInteger count_of(NSString *part, NSString *text)
 
     NSString *response = connection.sentText;
     XCTAssertTrue([response hasPrefix:@"HTTP/1.1 200 OK\r\n"], @"%@", response);
+    XCTAssertTrue(
+        [response containsString:@"Server: Test Server\r\n"], @"%@", response
+    );
     XCTAssertTrue(
         [response containsString:@"Content-Type: text/csv;charset=UTF-8\r\n"],
         @"%@",
@@ -513,6 +520,9 @@ static NSUInteger count_of(NSString *part, NSString *text)
         [response hasPrefix:@"HTTP/1.1 400 Bad Request\r\n"], @"%@", response
     );
     XCTAssertTrue(
+        [response containsString:@"Server: Test Server\r\n"], @"%@", response
+    );
+    XCTAssertTrue(
         [response containsString:@"Content-Type: text/plain;charset=UTF-8\r\n"],
         @"%@",
         response
@@ -561,6 +571,9 @@ static NSUInteger count_of(NSString *part, NSString *text)
 
     NSString *head = head_of(connection.sentData);
     XCTAssertTrue([head hasPrefix:@"HTTP/1.1 200 OK\r\n"], @"%@", head);
+    XCTAssertTrue(
+        [head containsString:@"Server: Test Server\r\n"], @"%@", head
+    );
     XCTAssertTrue(
         [head containsString:@"Content-Type: application/x-tar\r\n"],
         @"%@",

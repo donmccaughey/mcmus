@@ -43,6 +43,7 @@ static NSError *no_working_directory_error(void)
 @implementation FileSharing {
     NSURL *_Nullable _musicRootDirectoryURL;
     NSURL *_Nullable _workingDirectoryURL;
+    NSString *_serverName;
     id<FileSystem> _fileSystem;
     id<Network> _network;
     id<Clock> _clock;
@@ -59,6 +60,7 @@ static NSError *no_working_directory_error(void)
 - (instancetype
 )initWithMusicRootDirectoryURL:(nullable NSURL *)musicRootDirectoryURL
            workingDirectoryURL:(nullable NSURL *)workingDirectoryURL
+                    serverName:(NSString *)serverName
                     fileSystem:(id<FileSystem>)fileSystem
                        network:(id<Network>)network
                          clock:(id<Clock>)clock;
@@ -68,6 +70,7 @@ static NSError *no_working_directory_error(void)
 
     _musicRootDirectoryURL = musicRootDirectoryURL;
     _workingDirectoryURL = workingDirectoryURL;
+    _serverName = [serverName copy];
     _fileSystem = fileSystem;
     _network = network;
     _clock = clock;
@@ -123,7 +126,8 @@ static NSError *no_working_directory_error(void)
         reply(0, no_working_directory_error());
         return;
     }
-    _service = [[FileSharingThread alloc] initWithFileSystem:_fileSystem
+    _service = [[FileSharingThread alloc] initWithServerName:_serverName
+                                                  fileSystem:_fileSystem
                                                      network:_network
                                                        clock:_clock
                                                       client:self];

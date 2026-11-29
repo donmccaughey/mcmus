@@ -51,6 +51,7 @@ typedef NS_ENUM(NSInteger, FileSharingState) {
 - (instancetype
 )initWithMusicRootDirectoryURL:(nullable NSURL *)musicRootDirectoryURL
            workingDirectoryURL:(nullable NSURL *)workingDirectoryURL
+                    serverName:(NSString *)serverName
                     fileSystem:(id<FileSystem>)fileSystem
                        network:(id<Network>)network
                          clock:(id<Clock>)clock NS_DESIGNATED_INITIALIZER;

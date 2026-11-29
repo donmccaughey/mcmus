@@ -187,6 +187,7 @@ int main(int argc, const char *argv[])
         FileSharing *fileSharing = [[FileSharing alloc]
             initWithMusicRootDirectoryURL:options.musicDirectoryURL
                       workingDirectoryURL:options.workingDirectoryURL
+                               serverName:@"share-test"
                                fileSystem:fileSystem
                                   network:[NetworkReal new]
                                     clock:[ClockReal new]];

@@ -219,6 +219,7 @@ static NSURL *_Nullable take_snapshot_and_log_time(
     id<Network> _network;
     id<Clock> _clock;
     __weak id<FileSharingClient> _client;
+    NSString *_serverName;
     NSURL *_musicDir;
     NSURL *_workingDir;
     MusicLibrary *_musicLibrary;
@@ -228,7 +229,8 @@ static NSURL *_Nullable take_snapshot_and_log_time(
 }
 
 
-- (instancetype)initWithFileSystem:(id<FileSystem>)fileSystem
+- (instancetype)initWithServerName:(NSString *)serverName
+                        fileSystem:(id<FileSystem>)fileSystem
                            network:(id<Network>)network
                              clock:(id<Clock>)clock
                             client:(nullable id<FileSharingClient>)client;
@@ -236,6 +238,7 @@ static NSURL *_Nullable take_snapshot_and_log_time(
     self = [super init];
     if (!self) return nil;
 
+    _serverName = [serverName copy];
     _fileSystem = fileSystem;
     _network = network;
     _clock = clock;
@@ -341,7 +344,8 @@ static NSURL *_Nullable take_snapshot_and_log_time(
                                         fileSystem:_fileSystem
                                           manifest:manifest
                              musicLibraryDirectory:musicLibraryDir
-                                      snapshotTime:snapshotTime];
+                                      snapshotTime:snapshotTime
+                                        serverName:_serverName];
     server.onAdvertised = ^(NSString *shareName) {
         [self->_client serverDidAdvertiseShareName:shareName];
     };

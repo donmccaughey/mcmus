@@ -99,7 +99,8 @@ static NSData *tarball_in(NSData *response)
     _network = [NetworkFake new];
     _clock = [ClockFake new];
     _client = [FileSharingClientFake new];
-    _thread = [[FileSharingThread alloc] initWithFileSystem:_fileSystem
+    _thread = [[FileSharingThread alloc] initWithServerName:@"Test Server"
+                                                 fileSystem:_fileSystem
                                                     network:_network
                                                       clock:_clock
                                                      client:_client];

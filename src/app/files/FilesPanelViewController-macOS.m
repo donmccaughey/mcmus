@@ -10,6 +10,14 @@
 #import "PanelView-macOS.h"
 #import "ShareStatusBarView.h"
 
+// The Bonjour share name usually matches, but Bonjour changes it to settle a
+// name conflict.
+static NSString *device_name(void)
+{
+    return NSHost.currentHost.localizedName
+        ?: NSProcessInfo.processInfo.hostName;
+}
+
 @implementation FilesPanelViewController {
     MusicLibraryStore *_store;
     id<FileSystem> _fileSystem;
@@ -68,6 +76,7 @@
     return [[FileSharing alloc]
         initWithMusicRootDirectoryURL:_store.musicRootDirectory.url
                   workingDirectoryURL:workingDirectoryURL
+                           serverName:device_name()
                            fileSystem:_fileSystem
                               network:_network
                                 clock:_clock];

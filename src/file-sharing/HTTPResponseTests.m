@@ -58,11 +58,13 @@ static NSString *body_text(NSData *response)
     NSData *body =
         [@"path,size,hash\r\n" dataUsingEncoding:NSUTF8StringEncoding];
 
-    NSData *response =
-        makeHTTPResponse(HTTPStatusOK, @"text/csv;charset=UTF-8", body, NO);
+    NSData *response = makeHTTPResponse(
+        @"Test Server", HTTPStatusOK, @"text/csv;charset=UTF-8", body, NO
+    );
 
     XCTAssertEqualObjects(status_line(response), @"HTTP/1.1 200 OK");
     XCTAssertEqualObjects(headers(response), ([NSSet setWithArray:@[
+                              @"Server: Test Server",
                               @"Content-Type: text/csv;charset=UTF-8",
                               @"Content-Length: 16",
                           ]]));
@@ -72,11 +74,13 @@ static NSString *body_text(NSData *response)
 
 - (void)testClosingResponseHasConnectionCloseHeader;
 {
-    NSData *response =
-        makeHTTPTextResponse(HTTPStatusBadRequest, @"Invalid request", YES);
+    NSData *response = makeHTTPTextResponse(
+        @"Test Server", HTTPStatusBadRequest, @"Invalid request", YES
+    );
 
     XCTAssertEqualObjects(status_line(response), @"HTTP/1.1 400 Bad Request");
     XCTAssertEqualObjects(headers(response), ([NSSet setWithArray:@[
+                              @"Server: Test Server",
                               @"Content-Type: text/plain;charset=UTF-8",
                               @"Content-Length: 15",
                               @"Connection: close",
@@ -85,9 +89,36 @@ static NSString *body_text(NSData *response)
 }
 
 
+- (void)testServerNameIsSentAsUTF8;
+{
+    NSData *response =
+        makeHTTPTextResponse(@"Zoë’s Mac 🎵", HTTPStatusOK, @"", NO);
+
+    XCTAssertTrue(
+        [headers(response) containsObject:@"Server: Zoë’s Mac 🎵"],
+        @"%@",
+        text(response)
+    );
+}
+
+
+- (void)testServerNameLosesControlCharacters;
+{
+    NSData *response =
+        makeHTTPTextResponse(@"Den\r\nX-Injected: 1", HTTPStatusOK, @"", NO);
+
+    XCTAssertTrue(
+        [headers(response) containsObject:@"Server: DenX-Injected: 1"],
+        @"%@",
+        text(response)
+    );
+}
+
+
 - (void)testContentLengthCountsUTF8Bytes;
 {
-    NSData *response = makeHTTPTextResponse(HTTPStatusNotFound, @"é", NO);
+    NSData *response =
+        makeHTTPTextResponse(@"Test Server", HTTPStatusNotFound, @"é", NO);
 
     XCTAssertTrue([text(response) containsString:@"Content-Length: 2\r\n"]);
 }
@@ -96,11 +127,12 @@ static NSString *body_text(NSData *response)
 - (void)testResponseHeaderEndsAfterTheBlankLine;
 {
     NSData *header = makeHTTPResponseHeader(
-        HTTPStatusOK, @"application/x-tar", 5000000000ULL, NO
+        @"Test Server", HTTPStatusOK, @"application/x-tar", 5000000000ULL, NO
     );
 
     XCTAssertEqualObjects(status_line(header), @"HTTP/1.1 200 OK");
     XCTAssertEqualObjects(headers(header), ([NSSet setWithArray:@[
+                              @"Server: Test Server",
                               @"Content-Type: application/x-tar",
                               @"Content-Length: 5000000000",
                           ]]));
@@ -111,10 +143,12 @@ static NSString *body_text(NSData *response)
 
 - (void)testClosingResponseHeaderHasConnectionCloseHeader;
 {
-    NSData *header =
-        makeHTTPResponseHeader(HTTPStatusOK, @"application/x-tar", 1024, YES);
+    NSData *header = makeHTTPResponseHeader(
+        @"Test Server", HTTPStatusOK, @"application/x-tar", 1024, YES
+    );
 
     XCTAssertEqualObjects(headers(header), ([NSSet setWithArray:@[
+                              @"Server: Test Server",
                               @"Content-Type: application/x-tar",
                               @"Content-Length: 1024",
                               @"Connection: close",
@@ -137,7 +171,8 @@ static NSString *body_text(NSData *response)
     };
 
     for (NSNumber *status in statusLines) {
-        NSData *response = makeHTTPTextResponse(status.integerValue, @"", NO);
+        NSData *response =
+            makeHTTPTextResponse(@"Test Server", status.integerValue, @"", NO);
 
         XCTAssertTrue(
             [text(response) hasPrefix:statusLines[status]],
