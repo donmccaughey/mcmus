@@ -163,19 +163,6 @@ static FileShare *fileShareNamedOrExit(
 
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
-    didFailToResolveFileShare:(FileShare *)fileShare
-                    withError:(NSError *)error;
-{
-    fprintf(
-        stderr,
-        "sync-test: finding file share failed with error %li\n",
-        error.code
-    );
-    exit(EXIT_FAILURE);
-}
-
-
-- (void)fileSyncing:(FileSyncing *)fileSyncing
      didGetManifest:(Manifest *)manifest;
 {
     printf(
@@ -186,24 +173,11 @@ static FileShare *fileShareNamedOrExit(
 
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
-    didFailToGetManifestWithError:(NSError *)error;
+    didFailWithError:(NSError *)error;
 {
     fprintf(
         stderr,
-        "sync-test: getting manifest failed with error %s %li\n",
-        error.domain.UTF8String,
-        error.code
-    );
-    exit(EXIT_FAILURE);
-}
-
-
-- (void)fileSyncing:(FileSyncing *)fileSyncing
-    didFailToWriteManifestWithError:(NSError *)error;
-{
-    fprintf(
-        stderr,
-        "sync-test: writing manifest failed with error %s %li\n",
+        "sync-test: syncing failed with error %s %li\n",
         error.domain.UTF8String,
         error.code
     );

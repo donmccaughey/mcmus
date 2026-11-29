@@ -13,6 +13,17 @@
 #import "TrackMetadata.h"
 
 
+typedef NS_ENUM(NSInteger, Status) {
+    StatusReady,
+    StatusResolvingFileShare,
+    StatusGettingManifest,
+    StatusRemovingTracks,
+    StatusDownloadingTracks,
+    StatusDone,
+    StatusFailed,
+};
+
+
 // delegates also run on _serialQueue
 @interface FileSyncing (OnSerialQueue
 ) <NSURLSessionDelegate,
@@ -21,7 +32,7 @@
    NSURLSessionTaskDelegate,
    ResolverDelegate>
 
-- (void)didFailToGetManifestWithError:(NSError *)error;
+- (void)didFailWithError:(NSError *)error;
 
 - (void)didFinishSyncing;
 
@@ -134,15 +145,15 @@
 }
 
 
-#pragma OnSerialQueue
+#pragma mark OnSerialQueue
 
 
-- (void)didFailToGetManifestWithError:(NSError *)error;
+- (void)didFailWithError:(NSError *)error;
 {
     dispatch_assert_queue(_serialQueue);
 
     dispatch_async(_delegateQueue, ^{
-        [self->_delegate fileSyncing:self didFailToGetManifestWithError:error];
+        [self->_delegate fileSyncing:self didFailWithError:error];
     });
 }
 
@@ -290,16 +301,11 @@
     BOOL wrote = [_fileSystem writeData:localManifestCSV
                                  toFile:_manifestPath
                                   error:&error];
-    if (!wrote) {
-        dispatch_async(_delegateQueue, ^{
-            [self->_delegate fileSyncing:self
-                didFailToWriteManifestWithError:error];
-        });
-    }
+    if (!wrote) [self didFailWithError:error];
 }
 
 
-#pragma NSURLSessionDelegate
+#pragma mark NSURLSessionDelegate
 
 
 - (void)URLSession:(NSURLSession *)session
@@ -312,7 +318,7 @@
 }
 
 
-#pragma NSURLSessionDataDelegate
+#pragma mark NSURLSessionDataDelegate
 
 
 - (void)URLSession:(NSURLSession *)session
@@ -330,7 +336,7 @@
 }
 
 
-#pragma NSURLSessionDownloadDelegate
+#pragma mark NSURLSessionDownloadDelegate
 
 
 - (void)URLSession:(NSURLSession *)session
@@ -374,7 +380,7 @@
 }
 
 
-#pragma NSURLSessionTaskDelegate
+#pragma mark NSURLSessionTaskDelegate
 
 
 - (void)URLSession:(NSURLSession *)session
@@ -387,18 +393,14 @@
     if (isManifestTask) _manifestTask = nil;
 
     if (error) {
-        [self didFailToGetManifestWithError:error];
+        [self didFailWithError:error];
         return;
     }
 
     NSHTTPURLResponse *httpResponse = (NSHTTPURLResponse *)task.response;
     if (200 != httpResponse.statusCode) {
         NSError *httpError = [NSError httpStatusErrorForResponse:httpResponse];
-        if (isManifestTask) {
-            [self didFailToGetManifestWithError:httpError];
-        } else {
-            // TODO -didFailToDownloadTarballWithError:httpError
-        }
+        [self didFailWithError:httpError];
         return;
     }
 
@@ -407,7 +409,7 @@
     Manifest *manifest = [[Manifest alloc] initWithCSV:_manifestData
                                                  error:&parseError];
     if (!manifest) {
-        [self didFailToGetManifestWithError:parseError];
+        [self didFailWithError:parseError];
         return;
     }
 
@@ -415,7 +417,7 @@
 }
 
 
-#pragma ResolverDelegate
+#pragma mark ResolverDelegate
 
 
 - (void)didResolveFileShare:(FileShare *)fileShare withURL:(NSURL *)url;
@@ -439,11 +441,7 @@
 {
     dispatch_assert_queue(_serialQueue);
 
-    dispatch_async(_delegateQueue, ^{
-        [self->_delegate fileSyncing:self
-            didFailToResolveFileShare:fileShare
-                            withError:error];
-    });
+    [self didFailWithError:error];
     _resolver = nil;
 }
 
