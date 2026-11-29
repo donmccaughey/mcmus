@@ -109,6 +109,7 @@ static FileSystemFake *file_system_with_manifest(NSString *csv)
         initWithMusicDir:[NSURL fileURLWithPath:@"/Music" isDirectory:YES]
               workingDir:[NSURL fileURLWithPath:@"/Working" isDirectory:YES]
             manifestPath:manifest_path()
+              clientName:@"FileSyncingTests"
              serialQueue:_serialQueue
                 delegate:_delegate
            delegateQueue:dispatch_get_main_queue()

@@ -33,7 +33,7 @@ NSString *share_test_status_text(FileSharing *fileSharing)
 
     NSString *deviceName = fileSharing.connectedDeviceName;
     if (!deviceName) return @"No device connected.";
-    return [NSString stringWithFormat:@"Connected to %@.", deviceName];
+    return [NSString stringWithFormat:@"Connected to \"%@\".", deviceName];
 }
 
 

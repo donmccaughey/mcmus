@@ -105,6 +105,7 @@ static FileShare *fileShareNamedOrExit(
         [[FileSyncing alloc] initWithMusicDir:_musicDir
                                    workingDir:_workingDir
                                  manifestPath:_manifestPath
+                                   clientName:@"sync-test"
                                   serialQueue:_serialQueue
                                      delegate:self
                                 delegateQueue:dispatch_get_main_queue()

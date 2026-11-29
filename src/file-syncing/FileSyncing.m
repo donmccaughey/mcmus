@@ -76,6 +76,7 @@ typedef NS_ENUM(NSInteger, Phase) {
 - (instancetype)initWithMusicDir:(NSURL *)musicDir
                       workingDir:(NSURL *)workingDir
                     manifestPath:(NSURL *)manifestPath
+                      clientName:(NSString *)clientName
                      serialQueue:(dispatch_queue_serial_t)serialQueue
                         delegate:(id<FileSyncingDelegate>)delegate
                    delegateQueue:(dispatch_queue_t)delegateQueue
@@ -103,7 +104,7 @@ typedef NS_ENUM(NSInteger, Phase) {
     NSString *identifier = NSStringFromClass([self class]);
     NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration
         backgroundSessionConfigurationWithIdentifier:identifier];
-    // TODO: set User-Agent header
+    configuration.HTTPAdditionalHeaders = @{@"User-Agent": clientName};
     _session = [NSURLSession sessionWithConfiguration:configuration
                                              delegate:self
                                         delegateQueue:serialOperationQueue];
