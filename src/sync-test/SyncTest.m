@@ -34,6 +34,7 @@ static FileShare *fileShareNamedOrExit(
 
     FileShareFinder *_fileShareFinder;
     FileSyncing *_fileSyncing;
+    BOOL _hasOpenProgressLine;
 }
 
 
@@ -139,13 +140,30 @@ static FileShare *fileShareNamedOrExit(
     didSyncSubtotal:(NSUInteger)subtotal
       ofTotalTracks:(NSUInteger)total;
 {
-    printf("Synced %lu of %lu track(s).\n", subtotal, total);
+    if (!total) return;
+
+    // The carriage return overwrites the previous progress message, which is
+    // never longer than this one because the percentage only grows.
+    printf("\rSynced %lu%%", subtotal * 100 / total);
+    fflush(stdout);
+    _hasOpenProgressLine = YES;
+}
+
+
+- (void)closeProgressLine;
+{
+    if (!_hasOpenProgressLine) return;
+
+    printf("\n");
+    fflush(stdout);
+    _hasOpenProgressLine = NO;
 }
 
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
       didSyncTracks:(NSUInteger)modifiedTrackCount;
 {
+    [self closeProgressLine];
     printf("%lu track(s) synced.\n", modifiedTrackCount);
     exit(EXIT_SUCCESS);
 }
@@ -183,6 +201,7 @@ static FileShare *fileShareNamedOrExit(
 - (void)fileSyncing:(FileSyncing *)fileSyncing
     didFailWithError:(NSError *)error;
 {
+    [self closeProgressLine];
     fprintf(
         stderr,
         "sync-test: syncing failed with error %s %li\n",
