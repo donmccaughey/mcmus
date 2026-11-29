@@ -139,6 +139,9 @@ typedef NS_ENUM(NSInteger, Phase) {
 
 - (void)syncWithFileShare:(FileShare *)fileShare;
 {
+    NSLog(@"music dir: '%@'", _musicDir);
+    NSLog(@"work dir: '%@'", _workingDir);
+    NSLog(@"manifest: '%@'", _manifestPath);
     // TODO: validate local manifest against music dir
     dispatch_async(_serialQueue, ^{
         [self resolveFileShare:fileShare withTimeout:3.0];

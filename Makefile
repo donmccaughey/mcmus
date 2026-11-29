@@ -235,7 +235,6 @@ $(TMP)/checked-macOS.stamp : $(src_files) | $$(dir $$@)
 
 
 $(TMP)/formatted.stamp : $(objc_files) | $$(dir $$@)
-	# xcrun clang-format -i --style=file:.clang-format $?
 	scripts/fix-format --style-file=.clang-format $?
 	touch $@
 
