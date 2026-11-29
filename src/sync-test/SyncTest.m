@@ -136,7 +136,15 @@ static FileShare *fileShareNamedOrExit(
 
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
-    didSyncWithModifiedTrackCount:(NSUInteger)modifiedTrackCount;
+    didSyncSubtotal:(NSUInteger)subtotal
+      ofTotalTracks:(NSUInteger)total;
+{
+    printf("Synced %lu of %lu track(s).\n", subtotal, total);
+}
+
+
+- (void)fileSyncing:(FileSyncing *)fileSyncing
+      didSyncTracks:(NSUInteger)modifiedTrackCount;
 {
     printf("%lu track(s) synced.\n", modifiedTrackCount);
     exit(EXIT_SUCCESS);
@@ -144,7 +152,7 @@ static FileShare *fileShareNamedOrExit(
 
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
-    willSyncWithModifiedTrackCount:(NSUInteger)modifiedTrackCount;
+     willSyncTracks:(NSUInteger)modifiedTrackCount;
 {
     if (modifiedTrackCount) {
         printf("Will sync %lu track(s).\n", modifiedTrackCount);

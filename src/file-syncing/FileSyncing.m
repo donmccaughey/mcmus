@@ -13,14 +13,13 @@
 #import "TrackMetadata.h"
 
 
-typedef NS_ENUM(NSInteger, Status) {
-    StatusReady,
-    StatusResolvingFileShare,
-    StatusGettingManifest,
-    StatusRemovingTracks,
-    StatusDownloadingTracks,
-    StatusDone,
-    StatusFailed,
+typedef NS_ENUM(NSInteger, Phase) {
+    PhaseReady,
+    PhaseResolvingFileShare,
+    PhaseGettingManifest,
+    PhaseSyncingTracks,
+    PhaseDone,
+    PhaseFailed,
 };
 
 
@@ -37,6 +36,8 @@ typedef NS_ENUM(NSInteger, Status) {
 - (void)didFinishSyncing;
 
 - (void)didGetManifest:(Manifest *)manifest;
+
+- (void)didSyncMoreTracks:(NSUInteger)trackCount;
 
 - (void)getManifest;
 
@@ -162,7 +163,7 @@ typedef NS_ENUM(NSInteger, Status) {
 {
     dispatch_async(_delegateQueue, ^{
         [self->_delegate fileSyncing:self
-            didSyncWithModifiedTrackCount:self->_state.modifiedTrackCount];
+                       didSyncTracks:self->_state.modifiedTrackTotal];
     });
 }
 
@@ -179,10 +180,9 @@ typedef NS_ENUM(NSInteger, Status) {
 
     dispatch_async(_delegateQueue, ^{
         [self->_delegate fileSyncing:self
-            willSyncWithModifiedTrackCount:self->_state.modifiedTrackCount];
+                      willSyncTracks:self->_state.modifiedTrackTotal];
     });
 
-    NSMutableArray<TrackMetadata *> *unremovedTracks = [NSMutableArray new];
     for (TrackMetadata *trackMetadata in _state.removedTracks) {
         NSURL *track = [NSURL fileURLWithPath:trackMetadata.relativePath
                                 relativeToURL:_musicDir];
@@ -192,7 +192,6 @@ typedef NS_ENUM(NSInteger, Status) {
             [_state.localManifest
                 removeTrackWithRelativePath:trackMetadata.relativePath];
         } else {
-            [unremovedTracks addObject:trackMetadata];
             NSLog(
                 @"Unable to remove track '%@': %@",
                 trackMetadata.relativePath,
@@ -200,8 +199,8 @@ typedef NS_ENUM(NSInteger, Status) {
             );
         }
     }
-    _state.removedTracks = unremovedTracks;
     [self writeLocalManifest];
+    [self didSyncMoreTracks:_state.removedTracks.count];
 
     // Syncing otherwise finishes when the last tarball has downloaded.
     if (!_state.tarballs.count) {
@@ -234,6 +233,21 @@ typedef NS_ENUM(NSInteger, Status) {
         task.taskDescription = tarballID.stringValue;
         [task resume];
     }
+
+    // TODO: write _state to working dir
+}
+
+
+- (void)didSyncMoreTracks:(NSUInteger)trackCount;
+{
+    if (!trackCount) return;
+
+    _state.modifiedTrackSubtotal = _state.modifiedTrackSubtotal + trackCount;
+    dispatch_async(_delegateQueue, ^{
+        [self->_delegate fileSyncing:self
+                     didSyncSubtotal:self->_state.modifiedTrackSubtotal
+                       ofTotalTracks:self->_state.modifiedTrackTotal];
+    });
 }
 
 
@@ -375,8 +389,13 @@ typedef NS_ENUM(NSInteger, Status) {
     [_state.localManifest addOrReplaceTracksFromArray:untarredTracks];
     [_state.tarballs removeObjectForKey:tarballID];
     [self writeLocalManifest];
+    [self didSyncMoreTracks:tarball.count];
 
-    if (!_state.tarballs.count) [self didFinishSyncing];
+    if (_state.tarballs.count) {
+        // TODO: write _state to working dir
+    } else {
+        [self didFinishSyncing];
+    }
 }
 
 

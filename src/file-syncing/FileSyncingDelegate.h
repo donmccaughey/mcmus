@@ -9,10 +9,12 @@
 @protocol FileSyncingDelegate <NSObject>
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
-    didSyncWithModifiedTrackCount:(NSUInteger)modifiedTrackCount;
+    didSyncSubtotal:(NSUInteger)subtotal
+      ofTotalTracks:(NSUInteger)total;
 
-- (void)fileSyncing:(FileSyncing *)fileSyncing
-    willSyncWithModifiedTrackCount:(NSUInteger)modifiedTrackCount;
+- (void)fileSyncing:(FileSyncing *)fileSyncing didSyncTracks:(NSUInteger)total;
+
+- (void)fileSyncing:(FileSyncing *)fileSyncing willSyncTracks:(NSUInteger)total;
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
     didResolveFileShare:(FileShare *)fileShare

@@ -16,13 +16,20 @@
 
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
-    didSyncWithModifiedTrackCount:(NSUInteger)modifiedTrackCount;
+    didSyncSubtotal:(NSUInteger)subtotal
+      ofTotalTracks:(NSUInteger)total;
 {
 }
 
 
 - (void)fileSyncing:(FileSyncing *)fileSyncing
-    willSyncWithModifiedTrackCount:(NSUInteger)modifiedTrackCount;
+      didSyncTracks:(NSUInteger)modifiedTrackCount;
+{
+}
+
+
+- (void)fileSyncing:(FileSyncing *)fileSyncing
+     willSyncTracks:(NSUInteger)modifiedTrackCount;
 {
 }
 
