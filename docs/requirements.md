@@ -1319,10 +1319,8 @@ The file share finder shall accept a timeout in seconds at initialization.
 The file share finder shall use a delegate interface to inform the caller of
 success or failure events.
 
-The file share finder shall return a list of file shares via the delegate
-interface on success. The file shares list may be empty if no file shares are
-active on the local network. The file shares list may contain file share objects
-that differ only by interface index.
+The file share finder delegate interface shall define delegate methods "did find
+file shares" and "did fail to browse with error".
 
 The file share finder shall accept a delegate and a delegate queue at
 initialization.
@@ -1332,18 +1330,37 @@ delegate queue.
 
 The file share finder shall accept a serial queue at initialization.
 
-The file share finder shall do all processing except calling delegate methods on
-the serial queue.
+The file share finder shall do all processing except for delegate methods on the
+serial queue.
 
-The file share finder shall accept a DNS wrapper object at initialization.
+The file share finder shall accept a DNS wrapper at initialization.
 
 The DNS wrapper shall wrap all DNS service functions required for Bonjour
 browsing.
 
-The file share finder shall accept a clock wrapper object at initialization.
+The file share finder shall accept a clock wrapper at initialization.
 
 The clock wrapper shall wrap all timer functions required to implement an
 asynchronous timeout while browsing for Bonjour services.
+
+The file share finder shall have a public "start" method.
+
+When the start method is called, the file share finder shall set a timer for the
+given timeout value and begin browsing for file sharing services.
+
+When the timer expires, the file share finder shall return any file shares that
+it found by calling the "did find file shares" delegate method.
+
+If it encounters an error after finding one or more file shares, the file share
+finder shall ignore the error and return the file shares by calling the "did find
+file shares" delegate method.
+
+If it encounters an error before finding any file shares, the file share finder
+shall return the error by calling the "did fail to browse with error" delegate
+method.
+
+When it has called one of the delegate methods, the file share finder shall stop
+Bonjour browsing and clean up resources.
 
 
 ## File syncing object
@@ -1351,18 +1368,34 @@ asynchronous timeout while browsing for Bonjour services.
 The **file syncing object** shall define the high level interface between the
 app and background file syncing operations.
 
-The file syncing object shall have an initializer that takes the music root
-directory, the working directory, the manifest CSV file path and the client name
-at initialization.
+The **local manifest** is a manifest that represents the state of the client
+music library.
+
+The **server manifest** is a manifest created from the manifest CSV returned by
+the file sharing server.
+
+The file syncing object shall have an initializer that takes these parameters at initialization:
+
+    - music root directory
+    - working directory
+    - manifest CSV file path
+    - client name
+
+When it is initialized, the file syncing object shall read the local manifest
+from the manifest CSV file path if that file exists and is readable, otherwise
+it shall create a new empty local manifest.
+
+The file syncing object shall accept a file system wrapper at initialization.
+
+The file syncing object shall use the file system wrapper to read and write the
+local manifest CSV file.
 
 The file syncing object shall use a delegate interface to inform the caller of
 success, progress and failure events.
 
-When syncing begins, the file syncing object shall return the total number of
-tracks to be modified via the delegate interface.
-
-While syncing, the file syncing object shall periodically return the number of
-tracks synced so far via the delegate interface.
+The file syncing delegate interface shall define methods "did resolve file share
+to url", "did get manifest", "will sync tracks", "did sync subtotal of total
+tracks", "did sync tracks" and "did fail with error".
 
 The file syncing object shall accept a delegate and a delegate queue at
 initialization.
@@ -1372,148 +1405,136 @@ delegate queue.
 
 The file syncing object shall accept a serial queue at initialization.
 
-The file syncing object shall do all processing except calling delegate methods
-on the serial queue.
+The file syncing object shall do all processing except for delegate methods on
+the serial queue.
+
+The file syncing object shall have a public "sync with file share" method.
+
+When the "sync with file share" method is called, the file syncing object shall
+perform the following operations asynchronously on the serial queue in order:
+
+    - resolve the file share
+    - get the server manifest
+    - calculate removed, changed and added tracks lists
+    - remove local tracks not present on the server
+    - group changed and added tracks into 100 MB tarball lists
+    - download a tar file for each tarball group from the server
+    - unarchive each tar file into the music root directory
 
 
-TODO: rewrite sections below
+### Resolve the file share
+
+The file syncing object shall use Bonjour to resolve the file share into a URL.
+
+The file syncing object shall accept a DNS wrapper at initialization.
+
+The DNS wrapper shall wrap all DNS service functions required for Bonjour
+resolution.
+
+The file share finder shall accept a clock wrapper at initialization.
+
+The clock wrapper shall wrap all timer functions required to implement an
+asynchronous timeout while resolving Bonjour services.
+
+When Bonjour resolution completes, the file syncing object shall return the
+resolved server URL by calling the "did resolve file share to url" delegate
+method and then get the server manfest.
+
+If Bonjour resolution takes longer than 3 seconds, the file syncing object shall
+return a timeout error by calling the "did fail with error" delegate method and
+stop syncing.
+
+If it encounters an error in Bonjour resolution, the file syncing object shall
+return the error by calling the "did fail with error" delegate method and stop
+syncing.
 
 
-The **file syncing client**
+### Get the server manifest
 
-When initializing, the file syncing object shall read the old manifest from the
-manifest CSV file path or create an empty old manifest if the file is missing.
+TODO: URL session wrapper
 
-The **file syncing queue** is a serial dispatch queue that runs file syncing
-operations separately from the app's main thread.
+The file syncing object shall make an HTTP GET `/manifest` request to the file
+sharing server to get the server manifest as a manifest CSV file.
 
-The **file syncing operation queue** is an [`NSOperationQueue`][] where the
-`underlyingQueue` property is set to the file syncing queue.
+When it receives and parses the server manifest, the file syncing object shall
+return the server manfest by calling the "did get manifest" delegate method and
+then calculate the tracks lists.
 
-[`NSOperationQueue`]: https://developer.apple.com/documentation/foundation/operationqueue?language=objc
+If the HTTP GET `/manifest` request fails, the file syncing object shall shall
+return the error by calling the "did fail with error" delegate method and stop
+syncing.
 
-When initializing, the file syncing object shall create the file syncing queue
-and the file syncing operation queue.
+If parsing the server manifest CSV fails, the file syncing object shall shall
+return the error by calling the "did fail with error" delegate method and stop
+syncing.
 
-The **file syncing delegate** shall define the set of methods that the file
-syncing client calls to inform the app of status changes.
 
-The **old manifest** is a manifest that represents the state of the client music
-library at the start of file syncing.
-
-The **server manifest** is a manifest created from the manifest CSV returned by
-the file sharing server.
-
-The **new manifest** is a manifest that is built incrementally during the
-syncing process.
+### Calculate tracks lists
 
 The **removed tracks list** is an array of track metadata objects for tracks
-that are present in the old manifest but missing from the server manifest.
+that are present in the local manifest when syncing starts but missing from the
+server manifest.
 
-The **new tracks list** is an array of track metadata objects for tracks that
-are present in the server manifest but missing from the old manifest.
+The **added tracks list** is an array of track metadata objects for tracks that
+are present in the server manifest but missing from the local manifest.
 
 The **changed tracks list** is an array of track metadata objects for tracks
-that are present in both the old manifest and the server manifest but have
+that are present in both the local manifest and the server manifest but have
 different file hashes.
 
-The **new files list** is an array of track metadata objects created by joining
-the new tracks list and the changed tracks list and sorting it by track relative
-path in lexographic order.
+The file syncing object shall calculate the removed tracks list, added tracks
+list and changed tracks list using the local manifest and server manifest.
+
+When the removed, added and changed tracks lists are all empty, the file syncing
+object shall call the "did sync tracks" delegate method and stop syncing.
+
+When it has calculated the tracks lists, the file syncing object shall remove
+local tracks.
+
+
+### Remove local tracks
+
+The file syncing object shall delete each removed track from the music library.
+
+The file syncing object shall use the file system wrapper to delete removed
+track files.
+
+When it has deleted a removed track file, the file syncing object shall also
+remove the corresponding track metadata from the local manifest.
+
+If deletion of a removed track fails, the file syncing object shall log the
+error, leave the corresponding track metadata in the local manifest and
+continue.
+
+When it has completed track removal, the file syncing object shall write the
+local manifest to the local manifest CSV path.
+
+When it has written the local manifest to disk, the file syncing object shall
+call the "did sync subtotal of total tracks" delegate method.
+
+When it has written the local manifest to disk, the file syncing object shall
+group tracks into tarball lists.
+
+
+### Group tracks into tarball lists
 
 A **tarball list** is an array of track metadata objects that either: contains
 one track metadata object with a size equal to or exceeding 100 MB; or contains
 one or more track metadata objects with sizes adding up to less than 100 MB.
 
-The **sync state** is one of: ready, finding server, getting manifest,
-removing tracks, fetching files, done or error.
+The **download tracks lists** is an array of track metadata objects formed by
+joining the added tracks list and changed tracks list then sorting the array by
+the relative path property.
 
-The file syncing client shall have an initializer that takes the music root
-directory, the manifest CSV file path and the working directory and returns a
-file syncing client in the ready state. This initializer shall read the old
-manifest from the manifest CSV file path or create an empty old manifest if the
-file is missing.
+The file syncing object shall create tarball lists by segmenting the download
+tracks list in order into tarball lists.
 
-The file syncing client shall implement the [`NSCoding`][] interface so that it
-can be persisted to and recreated from a file.
+When it has created the tarball lists, the file syncing object shall make an
+HTTP POST `/files` request to the file sharing server for each tarball list.
 
-[`NSCoding`]: https://developer.apple.com/documentation/foundation/nscoding?language=objc
+The file syncing object shall convert each tarball list to a tarball CSV and
+send the tarball CSV as the POST `/files` request body.
 
-On iOS, in debug builds, when initializing, the file sync client shall log the
-absolute path of the working directory.
-
-When the sync method is called, the file syncing client shall enter the "finding
-server" sync state and begin locating the file sharing server using Bonjour with
-the service name `_mcmus._tcp`.
-
-When it enters the "finding server" sync state, the file syncing client shall
-call the "did begin finding server" method on the file syncing delegate.
-
-If locating the file sharing server fails, the file syncing object shall enter the error state, stop
-syncing and return an error.
-
-If locating the file sharing server takes longer than five seconds, the file
-syncing object shall stop syncing and return an error.
-
-When it has located the file sharing server, the file syncing object shall get
-the manifest CSV from the file sharing server, write it to the working directory
-with the name `new-manifest.csv` and use it to create the new manifest.
-
-If getting the manifest CSV fails, the file syncing object shall stop syncing
-and return an error.
-
-When it has created the new manifest, the file syncing object shall use the old
-manifest and the new manifest to create the removed tracks list, the new tracks
-list and the changed tracks list.
-
-When it has calculated the removed tracks list, the file syncing object shall
-delete each track in the list from the music library.
-
-If deletion of a track fails, the file syncing object shall log the error and
-continue.
-
-When it has finished deleting tracks, the file syncing object shall create the
-full files list.
-
-When it has created the full files list, the file syncing object shall create
-tarball lists by breaking the full files list into ordered segments that meet
-the tarball list criteria.
-
-When it has created the tarball lists, the file syncing object shall write each
-tarball list to a tarball CSV in the working directory with sequential names
-`files-001.csv`, `files-002.csv`, etc.
-
-The **sync files operation** consists of these steps: read a tarball CSV into
-memory, delete the tarball CSV from the working directory, post the tarball CSV
-to the file sharing server at the `/files` endpoint and extract track files from
-the tar file in the response body into the music library.
-
-The sync files operation shall use a task in a background URL session to post
-the tarball CSV to the file sharing server's `/files` endpoint so that these
-requests continue in the background when the app is suspended or shut down.
-
-The file syncing object shall perform up to six sync files operations
-simultaneously.
-
-The file syncing object shall ensure that sync files operations are created in a
-manner that prevents a race condition when choose the next tarball CSV file from
-the working directory.
-
-If a sync files operation fails, the file syncing object shall log an error,
-append the error log message to the `sync-errors.txt` file in the working
-directory (creating it if it doesn't exist) and continue.
-
-When a sync files operation completes and there are remaining tarball CSV files
-in the working directory, the file syncing object shall create a new sync files
-operation for the next tarball CSV file in order.
-
-When it has completed syncing and the `sync-errors.txt` file is not present in
-the working directory, the file syncing object shall copy the `new-manifest.csv`
-file to the manifest CSV path, overwriting that file if it exists.
-
-When it has completed syncing and the `sync-errors.txt` file is present in the
-working directory, the file syncing object shall delete the file at the manifest
-CSV path if it exists to force a full resync on the next sync.
 
 
 # Launch behavior
