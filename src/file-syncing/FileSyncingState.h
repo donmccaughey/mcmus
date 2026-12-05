@@ -19,8 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSArray<TrackMetadata *> *changedTracks;
 @property (nonatomic, readonly)
     NSMutableDictionary<NSNumber *, NSArray<TrackMetadata *> *> *tarballs;
-@property (nonatomic, readonly) NSUInteger modifiedTrackTotal;
-@property (nonatomic) NSUInteger modifiedTrackSubtotal;
+@property (nonatomic, readonly) NSUInteger modifiedTracksTotal;
+@property (nonatomic) NSUInteger modifiedTracksSubtotal;
 
 - (instancetype)initWithLocalManifestPath:(NSURL *)localManifestPath
                             andFileSystem:(id<FileSystem>)fileSystem

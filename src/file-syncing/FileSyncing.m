@@ -167,7 +167,7 @@ typedef NS_ENUM(NSInteger, Phase) {
 {
     dispatch_async(_delegateQueue, ^{
         [self->_delegate fileSyncing:self
-                       didSyncTracks:self->_state.modifiedTrackTotal];
+                       didSyncTracks:self->_state.modifiedTracksTotal];
     });
 }
 
@@ -184,7 +184,7 @@ typedef NS_ENUM(NSInteger, Phase) {
 
     dispatch_async(_delegateQueue, ^{
         [self->_delegate fileSyncing:self
-                      willSyncTracks:self->_state.modifiedTrackTotal];
+                      willSyncTracks:self->_state.modifiedTracksTotal];
     });
 
     for (TrackMetadata *trackMetadata in _state.removedTracks) {
@@ -246,11 +246,11 @@ typedef NS_ENUM(NSInteger, Phase) {
 {
     if (!trackCount) return;
 
-    _state.modifiedTrackSubtotal = _state.modifiedTrackSubtotal + trackCount;
+    _state.modifiedTracksSubtotal = _state.modifiedTracksSubtotal + trackCount;
     dispatch_async(_delegateQueue, ^{
         [self->_delegate fileSyncing:self
-                     didSyncSubtotal:self->_state.modifiedTrackSubtotal
-                       ofTotalTracks:self->_state.modifiedTrackTotal];
+                     didSyncSubtotal:self->_state.modifiedTracksSubtotal
+                       ofTotalTracks:self->_state.modifiedTracksTotal];
     });
 }
 

@@ -46,9 +46,9 @@ static const unsigned long long maxTarballSize = 100ULL * 1024 * 1024;
     _addedTracks = [_serverManifest tracksMissingFrom:_localManifest];
     _changedTracks = [_serverManifest tracksChangedFrom:_localManifest];
     _tarballs = [self makeTarballs];
-    _modifiedTrackTotal =
+    _modifiedTracksTotal =
         _removedTracks.count + _addedTracks.count + _changedTracks.count;
-    _modifiedTrackSubtotal = 0;
+    _modifiedTracksSubtotal = 0;
 }
 
 

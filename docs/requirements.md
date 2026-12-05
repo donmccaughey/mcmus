@@ -1352,8 +1352,8 @@ When the timer expires, the file share finder shall return any file shares that
 it found by calling the "did find file shares" delegate method.
 
 If it encounters an error after finding one or more file shares, the file share
-finder shall ignore the error and return the file shares by calling the "did find
-file shares" delegate method.
+finder shall ignore the error and return the file shares by calling the "did
+find file shares" delegate method.
 
 If it encounters an error before finding any file shares, the file share finder
 shall return the error by calling the "did fail to browse with error" delegate
@@ -1417,8 +1417,8 @@ perform the following operations asynchronously on the serial queue in order:
     - get the server manifest
     - calculate removed, changed and added tracks lists
     - remove local tracks not present on the server
-    - group changed and added tracks into 100 MB tarball lists
-    - download a tar file for each tarball group from the server
+    - group changed and added tracks into tarball lists
+    - download a tar file for each tarball list from the server
     - unarchive each tar file into the music root directory
 
 
@@ -1448,6 +1448,9 @@ If it encounters an error in Bonjour resolution, the file syncing object shall
 return the error by calling the "did fail with error" delegate method and stop
 syncing.
 
+When it has called one of the delegate methods, the file syncing object shall
+cancel any outstanding timers and clean up resources.
+
 
 ### Get the server manifest
 
@@ -1460,9 +1463,8 @@ When it receives and parses the server manifest, the file syncing object shall
 return the server manfest by calling the "did get manifest" delegate method and
 then calculate the tracks lists.
 
-If the HTTP GET `/manifest` request fails, the file syncing object shall shall
-return the error by calling the "did fail with error" delegate method and stop
-syncing.
+If the HTTP GET `/manifest` request fails, the file syncing object shall return
+the error by calling the "did fail with error" delegate method and stop syncing.
 
 If parsing the server manifest CSV fails, the file syncing object shall shall
 return the error by calling the "did fail with error" delegate method and stop
@@ -1482,17 +1484,34 @@ The **changed tracks list** is an array of track metadata objects for tracks
 that are present in both the local manifest and the server manifest but have
 different file hashes.
 
+The **modified tracks total** is the sum of the count of tracks in the removed
+tracks list, the added tracks list and the changed tracks list.
+
 The file syncing object shall calculate the removed tracks list, added tracks
 list and changed tracks list using the local manifest and server manifest.
 
-When the removed, added and changed tracks lists are all empty, the file syncing
-object shall call the "did sync tracks" delegate method and stop syncing.
+When it has calculated the three tracks lists, the file syncing object shall
+calculate the modified tracks total.
 
-When it has calculated the tracks lists, the file syncing object shall remove
-local tracks.
+When the modified tracks total is zero, the file syncing object shall call the
+"did sync tracks" delegate method with the modified tracks total as an argument
+and stop syncing.
+
+When the modified tracks total is greater than zero, the file syncing object
+shall call the "will sync tracks" delegate method with the modified tracks total
+as an argument.
+
+When it has called the "will sync tracks" delegate method, the file syncing
+object shall remove local tracks.
 
 
 ### Remove local tracks
+
+The **modified tracks subtotal** is the count of tracks that have been deleted
+from the local music library or have been downloaded from the server so far.
+
+When local track removal starts, the file syncing object shall initialize the
+modified tracks subtotal to zero.
 
 The file syncing object shall delete each removed track from the music library.
 
@@ -1506,11 +1525,17 @@ If deletion of a removed track fails, the file syncing object shall log the
 error, leave the corresponding track metadata in the local manifest and
 continue.
 
-When it has completed track removal, the file syncing object shall write the
-local manifest to the local manifest CSV path.
+When it has completed track removal, including when the removed tracks list is
+empty, the file syncing object shall write the local manifest to the local
+manifest CSV path.
+
+When it has completed track removal, the file syncing object shall add the count
+of the removed track list (irregardless of any deletion failures) to the
+modified tracks subtotal.
 
 When it has written the local manifest to disk, the file syncing object shall
-call the "did sync subtotal of total tracks" delegate method.
+call the "did sync subtotal of total tracks" delegate method with the modified
+tracks subtotal and the modified tracks total as arguments.
 
 When it has written the local manifest to disk, the file syncing object shall
 group tracks into tarball lists.
