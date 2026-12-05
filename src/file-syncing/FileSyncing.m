@@ -230,7 +230,7 @@ typedef NS_ENUM(NSInteger, Phase) {
         [request setValue:@"text/csv;charset=UTF-8"
             forHTTPHeaderField:@"Content-Type"];
         request.HTTPBody = generateCSV(records);
-        NSAssert(request.HTTPBody, @"Expected to tarball to be valid CSV");
+        NSAssert(request.HTTPBody, @"Expected tarball to be valid CSV");
 
         NSURLSessionDownloadTask *task =
             [_session downloadTaskWithRequest:request];

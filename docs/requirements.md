@@ -1551,14 +1551,41 @@ The **download tracks lists** is an array of track metadata objects formed by
 joining the added tracks list and changed tracks list then sorting the array by
 the relative path property.
 
+The **tarball ID** is a sequential integer value starting at one.
+
 The file syncing object shall create tarball lists by segmenting the download
 tracks list in order into tarball lists.
 
-When it has created the tarball lists, the file syncing object shall make an
-HTTP POST `/files` request to the file sharing server for each tarball list.
+The file syncing object shall assign a tarball ID to each tarball list.
+
+The file syncing object shall store the tarball lists in a dictionary with the
+tarball ID as the key and the tarball list as the value.
+
+When it has created the tarball lists, the file syncing object shall download
+the tar files corresponding to the tarball lists.
+
+
+### Download tar files
+
+The file syncing object shall make an HTTP POST `/files` request to the file
+sharing server for each tarball list.
 
 The file syncing object shall convert each tarball list to a tarball CSV and
 send the tarball CSV as the POST `/files` request body.
+
+The file syncing object shall run each POST `/files` request on the serial
+queue.
+
+The file syncing object shall associate the tarball ID of each tarball list with
+the corresponding POST `/files` request.
+
+On iOS, the file syncing object shall run each POST `/files` request with a
+shared background URL session configuration so that downloads continue to run
+when the app is suspended or terminated by the system.
+
+
+### Unarchive each tar file
+
 
 
 
