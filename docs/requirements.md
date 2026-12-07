@@ -1728,28 +1728,19 @@ On iOS, MC Mus shall draw panel titles on an opaque secondary system background.
 
 ## Files panel
 
-The **find button** is a button with the label "Find".
+The **sync button** is a button with the label "Sync".
 
 The **empty files view** is a view that shows the title "No music", description
 "The music library is empty." and a folder system icon all centered in the view.
 
-On macOS, the files panel shall show the title "Files" and the find button with
-bordered style at the top of the panel.
-
-On macOS, while the music library is empty, the files panel shall disable the
-find button.
-
-On macOS, while the music library is not empty, the files panel shall enable the
-find button.
+On macOS, the files panel shall show the title "Files" (it shall not show the
+sync button).
 
 On iOS, while the music library is empty, the files panel shall show the title
-"Files" and the find button with bordered style at the top of the panel, and
-shall disable the find button. Note that this find button only serves as a
-placeholder and is always disabled; on iOS the files table stack contains the
-active find button.
+"Files" and the sync button with bordered style at the top of the panel.
 
 On iOS, while the music library is not empty, the files panel shall hide the
-title "Files" and the find button at the top of the panel.
+title "Files" and the sync button at the top of the panel.
 
 The files panel shall get the music library and load did fail state from the
 app's music library store.
@@ -1800,7 +1791,7 @@ on iOS.
 
 A **folder table** is a table view that shows one row for each folder or track
 child of the corresponding folder, sets the title to the name of the folder and
-adds a find button in bordered style to the right side of the navigation bar.
+adds a sync button in bordered style to the right side of the navigation bar.
 
 A folder table shall draw itself in the standard "plain" style.
 

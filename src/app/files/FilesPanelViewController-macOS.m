@@ -24,7 +24,6 @@ static NSString *device_name(void)
     id<Network> _network;
     id<Clock> _clock;
     FileSharing *_fileSharing;
-    NSButton *_findButton;
     EmptyStateView *_emptyFilesView;
     FilesTreeView *_treeView;
     ShareStatusBarView *_shareStatusBar;
@@ -43,13 +42,11 @@ static NSString *device_name(void)
         _network = network;
         _clock = clock;
         _fileSharing = [self makeFileSharing];
-        _findButton = [NSButton buttonWithTitle:@"Find" target:nil action:nil];
         _emptyFilesView = [[EmptyStateView alloc] initWithTitle:@"No music"
                                                     systemImage:@"folder"
                                                     description:@""];
         _treeView = [[FilesTreeView alloc] init];
-        _panelView = [[PanelView alloc] initWithTitle:@"Files"
-                                            accessory:_findButton];
+        _panelView = [[PanelView alloc] initWithTitle:@"Files" accessory:nil];
         [NSNotificationCenter.defaultCenter
             addObserver:self
                selector:@selector(replaceFileSharing)
@@ -103,8 +100,6 @@ static NSString *device_name(void)
 
 - (void)loadView
 {
-    _findButton.bezelStyle = NSBezelStylePush;
-    _findButton.controlSize = NSControlSizeRegular;
     NSView *filesBody = [[NSView alloc] init];
     [filesBody addFillingSubview:_emptyFilesView];
     [filesBody addFillingSubview:_treeView];
@@ -129,7 +124,6 @@ static NSString *device_name(void)
 - (void)update
 {
     MusicLibrary *library = _store.library;
-    _findButton.enabled = !library.isEmpty;
     _shareStatusBar.libraryIsEmpty = library.isEmpty;
     _emptyFilesView.hidden = !library.isEmpty;
     _treeView.hidden = library.isEmpty;

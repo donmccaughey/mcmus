@@ -80,10 +80,10 @@ iPad Pro 11-inch is `2EFD3632-0EFD-4BEE-B638-7AA561250E90`.
 
 - Normal mode: there is no way to put music on an iOS device yet, so the
   library is empty and the Files panel shows "No music" / "The music library
-  is empty." with a disabled "Find"; the Queue panel shows "No tracks" /
+  is empty." with an enabled "Sync"; the Queue panel shows "No tracks" /
   "The queue is empty." with a disabled "Clear".
 - Demo mode: the Files panel is a navigation bar titled "Files" with an
-  enabled "Find" over artist folders starting with "3 Doors Down"; the
+  enabled "Sync" over artist folders starting with "3 Doors Down"; the
   queue is empty until something is added.
 - Portrait stacks the panels, landscape puts them side by side.
 - Demo mode with an empty Files panel after a few seconds means the load
@@ -159,7 +159,7 @@ changes shape on rotation, so re-query it (`get {position, size} of window
   and rerun.
 - Every view frame in the running app:
   `lldb -p $(pgrep -f "MC Mus.app/MC Mus") --batch -o 'expr -l objc -O -- [[[UIApplication sharedApplication] keyWindow] recursiveDescription]' -o detach -o quit`.
-- `click at` fires buttons (the row "+" and chevron, Back, Find, Clear, the
+- `click at` fires buttons (the row "+" and chevron, Back, Sync, Clear, the
   player controls) but is too brief to select a table row, in the UIKit
   folder tables. To tap a row, post a CGEvent left mouse down at the point,
   hold about 0.1 s, then mouse up.

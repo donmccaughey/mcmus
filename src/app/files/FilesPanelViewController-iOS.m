@@ -6,15 +6,6 @@
 #import "PanelView-iOS.h"
 #import "UIButton+Bordered.h"
 
-// The panel title only shows while the library is empty and there is
-// nothing to find; the active find button is the folder table's.
-static UIButton *makePlaceholderFindButton(void)
-{
-    UIButton *findButton = [UIButton borderedWithTitle:@"Find"];
-    findButton.enabled = NO;
-    return findButton;
-}
-
 @implementation FilesPanelViewController {
     MusicLibraryStore *_store;
     EmptyStateView *_emptyFilesView;
@@ -32,9 +23,9 @@ static UIButton *makePlaceholderFindButton(void)
                                                     description:@""];
         _filesTableStack =
             [[FilesTableStackController alloc] initWithPlayer:player];
-        _panelView =
-            [[PanelView alloc] initWithTitle:@"Files"
-                                   accessory:makePlaceholderFindButton()];
+        _panelView = [[PanelView alloc]
+            initWithTitle:@"Files"
+                accessory:[UIButton borderedWithTitle:@"Sync"]];
     }
     return self;
 }
@@ -68,7 +59,7 @@ static UIButton *makePlaceholderFindButton(void)
         [_panelView setContent:_emptyFilesView];
     } else {
         // The root folder table's navigation bar already shows the
-        // "Files" title and a find button, so the panel title would
+        // "Files" title and a sync button, so the panel title would
         // duplicate them.
         _panelView.showsTitle = NO;
         [_filesTableStack setRootFolder:library.rootFolder];

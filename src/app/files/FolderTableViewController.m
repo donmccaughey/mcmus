@@ -19,7 +19,7 @@
         self.navigationItem.largeTitleDisplayMode =
             UINavigationItemLargeTitleDisplayModeNever;
         self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-            initWithCustomView:[UIButton borderedWithTitle:@"Find"]];
+            initWithCustomView:[UIButton borderedWithTitle:@"Sync"]];
     }
     return self;
 }
