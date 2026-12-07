@@ -1881,6 +1881,149 @@ share status label and the share switch; once shown, they shall remain visible
 for a minimum duration so that they do not flicker.
 
 
+### Finding shares view
+
+The **stop and clear alert** is an alert dialog with title "Stop and Clear
+Queue", description "Stop playback and clear the queue before syncing?", an "OK"
+button and a default "Cancel" button.
+
+The **clear alert** is an alert dialog with title "Clear Queue", description
+"Clear the queue before syncing?", an "OK" button and a default "Cancel" button.
+
+The **finding shares view** is a view that shows the title "Finding file
+shares", description "Finding file share servers.", a folder system icon all
+centered in the view and a small spinning activity indicator to the left of the
+title.  The activity indicator shall be sized to the font height of the title.
+
+The **finding shares failed alert** is an alert dialog with title "Sync Error",
+description "An error occurred while finding file shares." and a default "OK"
+button.
+
+The **no shares found alert** is an alert dialog with title "No File Shares
+Found", description "Did not find any computers sharing files." and a default
+"OK" button.
+
+The **select file share sheet** is an action sheet with title "File Shares", no
+description, one button for each file share, and a default cancel button.
+
+The finding shares view shall include the width of the activity indicator with
+the width of the title when centering the title.
+
+While the player is in playback, when the user taps the sync button, the file
+panel shall show the stop and clear alert.
+
+When the user taps "OK" on the stop and clear alert, the files panel shall
+dismiss the alert, stop playback, clear the queue and begin finding file shares.
+
+When the user taps "Cancel" on the stop and clear alert, the files panel shall
+dismiss the alert.
+
+While the player is stopped and the queue is not empty, when the user taps the
+sync button, the file panel shall show the clear alert.
+
+When the user taps "OK" on the clear alert, the files panel shall dismiss the
+alert, clear the queue and begin finding file shares.
+
+When the user taps "Cancel" on the clear alert, the files panel shall dismiss
+the alert.
+
+While the queue is empty, when the user taps the sync button, the files panel
+shall begin finding file shares.
+
+The files panel shall use the file share finder interface in the file-syncing
+library to find file shares.
+
+The files panel shall give the file share finder a timeout of 3 seconds.
+
+On iOS, in demo mode, the sync button shall be disabled, since the demo root
+directory does not exist on the local file system.
+
+While the files panel shows the finding shares view or the syncing view, it
+shall show the title "Files" and the sync button at the top of the panel,
+whether or not the music library is empty, and the sync button shall be
+disabled.
+
+While it is finding file shares, the files panel shall hide the current view
+(the files table stack or the empty files view) and show the finding shares
+view.
+
+If the file share finder fails with an error, the files panel shall show the
+finding shares failed alert.
+
+When the user taps "OK" on the finding shares failed alert, the files panel
+shall hide the finding shares view and show the previous view (the files table
+stack or the empty files view).
+
+When the file share finder finds no file shares, the files panel shall show the
+no shares found alert.
+
+When the user taps "OK" on the no shares found alert, the files panel shall hide
+the finding shares view and show the previous view (the files table stack or the
+empty files view).
+
+When the file share finder finds one or more file shares, the files panel shall
+remove any file share from the returned list that differs from a previous entry
+only by interface index.
+
+When the file share finder finds one or more file shares, the files panel shall
+show the select file share sheet, using the file share service name as the
+display name for each file share in the sheet.
+
+When the user taps the "Cancel" button on the select file share sheet, the files
+panel shall hide the finding shares view and show the previous view (the files
+table stack or the empty files view).
+
+When the user taps one of the file share buttons on the select file share sheet,
+the files panel shall hide the finding shares view and show the syncing view.
+
+
+### Syncing view
+
+The **sync failed alert** is an alert dialog with title "Sync Error",
+description "An error occurred while syncing files." and a default "OK" button.
+
+The **syncing view** is a view that shows the title "Syncing files", description
+"Syncing files from <file share>.", a folder system icon all centered in the
+view and a small spinning activity indicator to the left of the title. The
+activity indicator shall be sized to the font height of the title. The service
+name of the selected file share shall replace placeholder "<file share>" in the
+description text.
+
+The syncing view shall include the width of the activity indicator with the
+width of the title when centering the title.
+
+When the files panel shows the syncing view, it shall begin syncing with the
+file share that the user selected on the select file share sheet.
+
+The files panel shall use the file syncing object interface in the file-syncing
+library to sync files with the selected file share.
+
+The files panel shall give the file syncing object the music root directory of
+the music library store as the music root directory, the app's application
+support directory as the working directory, the file `manifest.csv` in the
+working directory as the manifest CSV file path and the name of the device as
+the client name.
+
+When the file syncing object calls the "did sync subtotal of total tracks"
+delegate method, the syncing view shall change the description to "Synced <x>%
+of files from <file share>." The percent value "<x>" in the description text is
+calculated from the ratio of the modified tracks subtotal to the modified tracks
+total, rounded to the nearest whole 1%. The service name of the selected file
+share shall replace placeholder "<file share>" in the description text.
+
+When the file syncing object calls the "did sync tracks" delegate method, the
+files panel shall reload the music library and display the empty files view if
+the reloaded music library is empty or the files table stack if the music
+library contains tracks.
+
+If the file syncing object calls the "did fail with error" delegate method, the
+files panel shall show the sync failed alert.
+
+When the user taps "OK" on the sync failed alert, the files panel shall reload
+the music library and display the empty files view if the reloaded music library
+is empty or the files table stack if the music library contains tracks.
+
+
 ## Queue panel
 
 The **clear button** is a button with the label "Clear".

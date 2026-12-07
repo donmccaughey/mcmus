@@ -5,13 +5,15 @@
 
 #import "MusicLibraryStore.h"
 #import "Player.h"
+#import "SyncFlow.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 @interface FilesPanelViewController : UIViewController
 
 - (instancetype)initWithStore:(MusicLibraryStore *)store
-                       player:(Player *)player NS_DESIGNATED_INITIALIZER;
+                       player:(Player *)player
+                     syncFlow:(SyncFlow *)syncFlow NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithNibName:(nullable NSString *)nibNameOrNil
                          bundle:(nullable NSBundle *)nibBundleOrNil
     NS_UNAVAILABLE;

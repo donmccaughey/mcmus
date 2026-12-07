@@ -5,6 +5,7 @@
 
 #import "MusicLibraryStore.h"
 #import "Player.h"
+#import "SyncFlow.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -14,6 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, readonly) MusicLibraryStore *store;
 @property (nonatomic, readonly) Player *player;
+@property (nonatomic, readonly) SyncFlow *syncFlow;
 
 @end
 

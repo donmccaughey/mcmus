@@ -5,14 +5,16 @@
 
 @implementation FilesTableStackController {
     Player *_player;
+    void (^_onSync)(void);
     Folder *_Nullable _rootFolder;
 }
 
-- (instancetype)initWithPlayer:(Player *)player
+- (instancetype)initWithPlayer:(Player *)player onSync:(void (^)(void))onSync
 {
     self = [super initWithNibName:nil bundle:nil];
     if (self) {
         _player = player;
+        _onSync = [onSync copy];
         [self drawOpaqueNavigationBar];
     }
     return self;
@@ -27,7 +29,8 @@
     _rootFolder = folder;
     FolderTableViewController *rootTable =
         [[FolderTableViewController alloc] initWithFolder:folder
-                                                   player:_player];
+                                                   player:_player
+                                                   onSync:_onSync];
     [self setViewControllers:@[rootTable] animated:NO];
 }
 

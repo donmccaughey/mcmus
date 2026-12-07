@@ -10,7 +10,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface FilesTableStackController : UINavigationController
 
-- (instancetype)initWithPlayer:(Player *)player NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithPlayer:(Player *)player
+                        onSync:(void (^)(void))onSync NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithRootViewController:
     (UIViewController *)rootViewController NS_UNAVAILABLE;
 - (instancetype)initWithNavigationBarClass:(nullable Class)navigationBarClass

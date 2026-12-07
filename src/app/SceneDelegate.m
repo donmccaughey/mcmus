@@ -20,7 +20,8 @@
     UIWindow *window = [[UIWindow alloc] initWithWindowScene:windowScene];
     window.rootViewController =
         [[MainViewController alloc] initWithStore:appDelegate.store
-                                           player:appDelegate.player];
+                                           player:appDelegate.player
+                                         syncFlow:appDelegate.syncFlow];
     [window makeKeyAndVisible];
     self.window = window;
 }

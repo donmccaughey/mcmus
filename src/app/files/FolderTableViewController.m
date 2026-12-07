@@ -1,27 +1,47 @@
 #import "FolderTableViewController.h"
 
 #if TARGET_OS_IOS
+#import "DemoMode.h"
 #import "FolderChildCell.h"
 #import "UIButton+Bordered.h"
 
 @implementation FolderTableViewController {
     Folder *_folder;
     Player *_player;
+    void (^_onSync)(void);
 }
 
-- (instancetype)initWithFolder:(Folder *)folder player:(Player *)player
+- (instancetype)initWithFolder:(Folder *)folder
+                        player:(Player *)player
+                        onSync:(void (^)(void))onSync
 {
     self = [super initWithStyle:UITableViewStylePlain];
     if (self) {
         _folder = folder;
         _player = player;
+        _onSync = [onSync copy];
         self.navigationItem.title = folder.name;
         self.navigationItem.largeTitleDisplayMode =
             UINavigationItemLargeTitleDisplayModeNever;
-        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-            initWithCustomView:[UIButton borderedWithTitle:@"Sync"]];
+        self.navigationItem.rightBarButtonItem = [self makeSyncItem];
     }
     return self;
+}
+
+// A bar button item passes its own enabled state on to its custom view, so
+// disabling only the button would not last.
+- (UIBarButtonItem *)makeSyncItem
+{
+    void (^onSync)(void) = _onSync;
+    UIButton *syncButton = [UIButton
+        borderedWithTitle:@"Sync"
+            primaryAction:[UIAction actionWithHandler:^(UIAction *action) {
+                onSync();
+            }]];
+    UIBarButtonItem *syncItem =
+        [[UIBarButtonItem alloc] initWithCustomView:syncButton];
+    syncItem.enabled = !isDemoMode();
+    return syncItem;
 }
 
 - (void)viewDidLoad
@@ -73,7 +93,8 @@
     }
     FolderTableViewController *folderTable =
         [[FolderTableViewController alloc] initWithFolder:(Folder *)child
-                                                   player:_player];
+                                                   player:_player
+                                                   onSync:_onSync];
     [self.navigationController pushViewController:folderTable animated:YES];
 }
 

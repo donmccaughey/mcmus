@@ -18,12 +18,15 @@
     NSLayoutConstraint *_equalHeights;
 }
 
-- (instancetype)initWithStore:(MusicLibraryStore *)store player:(Player *)player
+- (instancetype)initWithStore:(MusicLibraryStore *)store
+                       player:(Player *)player
+                     syncFlow:(SyncFlow *)syncFlow
 {
     self = [super initWithNibName:nil bundle:nil];
     if (self) {
         _filesPanel = [[FilesPanelViewController alloc] initWithStore:store
-                                                               player:player];
+                                                               player:player
+                                                             syncFlow:syncFlow];
         _queuePanel = [[QueuePanelViewController alloc] initWithPlayer:player];
         _stack = [[UIStackView alloc] init];
         _separator = [[HairlineView alloc] init];

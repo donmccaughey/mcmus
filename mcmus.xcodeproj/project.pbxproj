@@ -11,6 +11,8 @@
 		D45A7E0030C1000000000003 /* libfile-sharing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D49BFC4730A26EAF00AED804 /* libfile-sharing.a */; };
 		D45A7E0030C1000000000004 /* libwrappers.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4566B11309F9ECF0013DCF4 /* libwrappers.a */; };
 		D45C7E0030C2000000000003 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
+		D45F1E0030F3000000000001 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
+		D45F1E0030F3000000000002 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
 		D45C7E0030C2000000000004 /* libwrappers.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4566B11309F9ECF0013DCF4 /* libwrappers.a */; };
 		D45E7E0030C3000000000020 /* libfile-transfer.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4F7A00030D1000000000001 /* libfile-transfer.a */; };
 		D45E7E0030C3000000000021 /* libwrappers.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4566B11309F9ECF0013DCF4 /* libwrappers.a */; };
@@ -156,6 +158,20 @@
 			remoteInfo = wrappers;
 		};
 		D45C7E0030C2000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D3A5000000000000000000E0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D43DC17730B3C78F00C6052F;
+			remoteInfo = "file-syncing";
+		};
+		D45F1E0030F3000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D3A5000000000000000000E0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D43DC17730B3C78F00C6052F;
+			remoteInfo = "file-syncing";
+		};
+		D45F1E0030F3000000000004 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = D3A5000000000000000000E0 /* Project object */;
 			proxyType = 1;
@@ -966,11 +982,13 @@
 				app/components/PanelArrangement.m,
 				"app/components/PanelView-iOS.m",
 				"app/components/PanelView-macOS.m",
+				"app/components/SyncStatusView-iOS.m",
 				"app/components/UIButton+Bordered.m",
 				"app/components/UIView+FillingSubview.m",
 				"app/demo-data.json",
 				"app/demo-track.mp3",
 				app/DemoMode.m,
+				app/files/FileShareList.m,
 				"app/files/FilesPanelViewController-iOS.m",
 				"app/files/FilesPanelViewController-macOS.m",
 				app/files/FilesTableStackController.m,
@@ -980,6 +998,8 @@
 				app/files/FolderChildPasteboard.m,
 				app/files/FolderTableViewController.m,
 				app/files/ShareStatusBarView.m,
+				app/files/SyncFlow.m,
+				app/files/SyncText.m,
 				app/main.m,
 				app/main/MainMenu.m,
 				"app/main/MainViewController-iOS.m",
@@ -1331,8 +1351,14 @@
 			membershipExceptions = (
 				app/components/PanelArrangement.m,
 				app/components/PanelArrangementTests.m,
+				app/files/FileShareList.m,
+				app/files/FileShareListTests.m,
 				app/files/FolderChildPasteboard.m,
 				app/files/FolderChildPasteboardTests.m,
+				app/files/SyncFlow.m,
+				app/files/SyncFlowTests.m,
+				app/files/SyncText.m,
+				app/files/SyncTextTests.m,
 				app/MusicLibraryStore.m,
 				app/MusicLibraryStoreTests.m,
 				app/queue/LowerLineWidths.m,
@@ -1396,9 +1422,11 @@
 				app/components/PanelArrangement.h,
 				"app/components/PanelView-iOS.h",
 				"app/components/PanelView-macOS.h",
+				"app/components/SyncStatusView-iOS.h",
 				"app/components/UIButton+Bordered.h",
 				"app/components/UIView+FillingSubview.h",
 				app/DemoMode.h,
+				app/files/FileShareList.h,
 				"app/files/FilesPanelViewController-iOS.h",
 				"app/files/FilesPanelViewController-macOS.h",
 				app/files/FilesTableStackController.h,
@@ -1408,6 +1436,8 @@
 				app/files/FolderChildPasteboard.h,
 				app/files/FolderTableViewController.h,
 				app/files/ShareStatusBarView.h,
+				app/files/SyncFlow.h,
+				app/files/SyncText.h,
 				app/main/MainMenu.h,
 				"app/main/MainViewController-iOS.h",
 				"app/main/MainViewController-macOS.h",
@@ -1502,6 +1532,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D49BFC6430A26F9E00AED804 /* libfile-sharing.a in Frameworks */,
+				D45F1E0030F3000000000001 /* libfile-syncing.a in Frameworks */,
 				D4DEF0B9309FA49800B3F3CB /* libwrappers.a in Frameworks */,
 				D4DEF165309FB07700B3F3CB /* libmodel.a in Frameworks */,
 				D4B330000000000000000001 /* libsnapshot.a in Frameworks */,
@@ -1522,6 +1553,7 @@
 				D4DEF168309FB0E700B3F3CB /* libmodel.a in Frameworks */,
 				D41B86DD309FB23700136AE5 /* libwrappers-fakes.a in Frameworks */,
 				D49BFC6730A26FD000AED804 /* libfile-sharing.a in Frameworks */,
+				D45F1E0030F3000000000002 /* libfile-syncing.a in Frameworks */,
 				D4B330000000000000000013 /* libfile-transfer.a in Frameworks */,
 				D4B330000000000000000016 /* libtarball.a in Frameworks */,
 				D4B330000000000000000019 /* libcsv.a in Frameworks */,
@@ -1929,6 +1961,7 @@
 				D4DEF0BB309FA49800B3F3CB /* PBXTargetDependency */,
 				D4DEF167309FB07700B3F3CB /* PBXTargetDependency */,
 				D49BFC6630A26F9E00AED804 /* PBXTargetDependency */,
+				D45F1E0030F3000000000005 /* PBXTargetDependency */,
 				D4B330000000000000000003 /* PBXTargetDependency */,
 				D4B330000000000000000006 /* PBXTargetDependency */,
 				D4B330000000000000000009 /* PBXTargetDependency */,
@@ -1957,6 +1990,7 @@
 				D41B86DF309FB23700136AE5 /* PBXTargetDependency */,
 				D4F1A00330A1A00000000003 /* PBXTargetDependency */,
 				D49BFC6930A26FD000AED804 /* PBXTargetDependency */,
+				D45F1E0030F3000000000006 /* PBXTargetDependency */,
 				D4B330000000000000000015 /* PBXTargetDependency */,
 				D4B330000000000000000018 /* PBXTargetDependency */,
 				D4B33000000000000000001B /* PBXTargetDependency */,
@@ -2815,6 +2849,16 @@
 			isa = PBXTargetDependency;
 			target = D43DC17730B3C78F00C6052F /* file-syncing */;
 			targetProxy = D45C7E0030C2000000000005 /* PBXContainerItemProxy */;
+		};
+		D45F1E0030F3000000000005 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D43DC17730B3C78F00C6052F /* file-syncing */;
+			targetProxy = D45F1E0030F3000000000003 /* PBXContainerItemProxy */;
+		};
+		D45F1E0030F3000000000006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D43DC17730B3C78F00C6052F /* file-syncing */;
+			targetProxy = D45F1E0030F3000000000004 /* PBXContainerItemProxy */;
 		};
 		D45C7E0030C2000000000008 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
