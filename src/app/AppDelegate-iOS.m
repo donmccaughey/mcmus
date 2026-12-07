@@ -67,9 +67,9 @@ static dispatch_queue_serial_t makeSyncQueue(void)
     id<DNS> dns = _dns;
     id<FileSystem> fileSystem = _fileSystem;
     dispatch_queue_serial_t syncQueue = _syncQueue;
-    // A FileSyncing never invalidates its background URL session, and a
-    // second session with the same identifier gets no delegate calls, so
-    // one FileSyncing does every sync of this launch.
+    // A URL session retains its delegate until it is invalidated, and a
+    // FileSyncing only invalidates its session when deallocated, so each
+    // FileSyncing leaks. One FileSyncing does every sync of this launch.
     __block FileSyncing *fileSyncing;
     return ^id(FileShare *fileShare, id<FileSyncingDelegate> delegate) {
         if (fileSyncing) {

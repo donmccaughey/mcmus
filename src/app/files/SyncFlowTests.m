@@ -47,7 +47,7 @@ static NSError *someError(void)
                                           preferences:[PreferencesFake new]];
     _startedFileShares = [NSMutableArray new];
     // The flow only compares the syncing object's identity, so any object
-    // stands in for a FileSyncing, which would open a background URL session.
+    // stands in for a FileSyncing, which would open a URL session.
     _fileSyncing = (FileSyncing *)[NSObject new];
 
     __weak typeof(self) weakSelf = self;

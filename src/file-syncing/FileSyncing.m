@@ -23,6 +23,11 @@ typedef NS_ENUM(NSInteger, Phase) {
 };
 
 
+// The file sharing server refuses a seventh simultaneous connection from the
+// same client.
+static NSInteger const MaxSimultaneousTasks = 5;
+
+
 // delegates also run on _serialQueue
 @interface FileSyncing (OnSerialQueue
 ) <NSURLSessionDelegate,
@@ -101,9 +106,9 @@ typedef NS_ENUM(NSInteger, Phase) {
 
     NSOperationQueue *serialOperationQueue = [NSOperationQueue new];
     serialOperationQueue.underlyingQueue = _serialQueue;
-    NSString *identifier = NSStringFromClass([self class]);
-    NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration
-        backgroundSessionConfigurationWithIdentifier:identifier];
+    NSURLSessionConfiguration *configuration =
+        NSURLSessionConfiguration.defaultSessionConfiguration;
+    configuration.HTTPMaximumConnectionsPerHost = MaxSimultaneousTasks;
     configuration.HTTPAdditionalHeaders = @{@"User-Agent": clientName};
     _session = [NSURLSession sessionWithConfiguration:configuration
                                              delegate:self

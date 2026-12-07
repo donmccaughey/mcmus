@@ -138,6 +138,14 @@ static UIAlertController *makeConfirmAlert(
         break;
     }
     [self alertOnEntering:phase];
+    [self keepAwakeWhile:phase == SyncPhaseSyncing];
+}
+
+// The system suspends the app soon after the device locks, which stalls the
+// sync's downloads.
+- (void)keepAwakeWhile:(BOOL)syncing
+{
+    UIApplication.sharedApplication.idleTimerDisabled = syncing;
 }
 
 - (void)showLibrary

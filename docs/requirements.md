@@ -1579,9 +1579,9 @@ queue.
 The file syncing object shall associate the tarball ID of each tarball list with
 the corresponding POST `/files` request.
 
-On iOS, the file syncing object shall run each POST `/files` request with a
-shared background URL session configuration so that downloads continue to run
-when the app is suspended or terminated by the system.
+The file syncing object shall run each POST `/files` request with a default URL
+session configuration that allows up to six simultaneous connections to the file
+sharing server.
 
 When it has enqueued each HTTP POST `/files` request, the file syncing object
 shall handle each response asynchronously by unarchiving the returned tar file.
@@ -2003,6 +2003,12 @@ the music library store as the music root directory, the app's application
 support directory as the working directory, the file `manifest.csv` in the
 working directory as the manifest CSV file path and the name of the device as
 the client name.
+
+While the file syncing object is syncing files, the files panel shall prevent
+the device from sleeping when idle.
+
+When the file syncing object finishes or fails, the files panel shall allow the
+device to sleep when idle.
 
 When the file syncing object calls the "did sync subtotal of total tracks"
 delegate method, the syncing view shall change the description to "Synced <x>%
