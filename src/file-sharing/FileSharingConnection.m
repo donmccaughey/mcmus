@@ -49,7 +49,9 @@ static const NSUInteger maxLengthReceivedWhileResponding = 64 * 1024;
     __weak typeof(self) weakSelf = self;
     connection.onData = ^(NSData *data) { [weakSelf didReceive:data]; };
     connection.onBytesSent = ^(NSUInteger count) { [weakSelf restartTimeout]; };
-    connection.onClosed = ^{ [weakSelf close]; };
+    connection.onClosed = ^{
+        [weakSelf closeBecause:FileSharingConnectionCloseReasonClosedByClient];
+    };
     [self restartTimeout];
 
     return self;
@@ -66,7 +68,11 @@ static const NSUInteger maxLengthReceivedWhileResponding = 64 * 1024;
 {
     [_timeoutTimer cancel];
     __weak typeof(self) weakSelf = self;
-    _timeoutTimer = [_clock after:timeout run:^{ [weakSelf close]; }];
+    _timeoutTimer = [_clock
+        after:timeout
+          run:^{
+              [weakSelf closeBecause:FileSharingConnectionCloseReasonTimedOut];
+          }];
 }
 
 
@@ -78,7 +84,9 @@ static const NSUInteger maxLengthReceivedWhileResponding = 64 * 1024;
     }
     [_receivedWhileResponding appendData:data];
     if (_receivedWhileResponding.length > maxLengthReceivedWhileResponding) {
-        [self close];
+        [self
+            closeBecause:
+                FileSharingConnectionCloseReasonReceivedTooMuchWhileResponding];
     }
 }
 
@@ -167,7 +175,7 @@ static const NSUInteger maxLengthReceivedWhileResponding = 64 * 1024;
 {
     NSData *part = _bodySource ? _bodySource() : nil;
     if (!part.length || part.length > _bodyLengthRemaining) {
-        [self close];
+        [self closeBecause:FileSharingConnectionCloseReasonResponseBodyFailed];
         return;
     }
     _bodyLengthRemaining -= part.length;
@@ -179,7 +187,7 @@ static const NSUInteger maxLengthReceivedWhileResponding = 64 * 1024;
 {
     _bodySource = nil;
     if (_closesAfterResponse) {
-        [self close];
+        [self closeBecause:FileSharingConnectionCloseReasonResponseCompleted];
     } else {
         [self readNextRequest];
     }
@@ -209,8 +217,15 @@ static const NSUInteger maxLengthReceivedWhileResponding = 64 * 1024;
 
 - (void)close;
 {
+    [self closeBecause:FileSharingConnectionCloseReasonClosedByServer];
+}
+
+
+- (void)closeBecause:(FileSharingConnectionCloseReason)reason;
+{
     if (_isClosed) return;
     _isClosed = YES;
+    _closeReason = reason;
     _hasActiveRequest = NO;
     _bodySource = nil;
     [_timeoutTimer cancel];

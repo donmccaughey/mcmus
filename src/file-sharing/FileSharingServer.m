@@ -3,10 +3,9 @@
 #if TARGET_OS_OSX
 
 
-#import <os/log.h>
-
 #import "Clock.h"
 #import "FileSharingConnection.h"
+#import "FileSharingConnectionLog.h"
 #import "FileSystem.h"
 #import "HTTPRequestParser.h"
 #import "HTTPResponse.h"
@@ -21,15 +20,6 @@ static const NSUInteger maxConnections = 16;
 static const NSUInteger maxConnectionsPerClient = 6;
 static const NSTimeInterval clientTimeout = 5;
 static const NSUInteger maxDeviceNameLength = 64;
-
-
-static os_log_t server_log(void)
-{
-    static os_log_t log;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ log = os_log_create("cc.donm.mcmus", "server"); });
-    return log;
-}
 
 
 // The User-Agent header is untrusted text that ends up in the user interface.
@@ -64,7 +54,9 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     NSError *error = nil;
     NSData *buffer = [writer nextBufferAndReturnError:&error];
     if (!buffer) {
-        os_log_error(server_log(), "Tarball failed: %{public}@", error);
+        os_log_error(
+            fileSharingServerLog(), "Tarball failed: %{public}@", error
+        );
     }
     return buffer;
 }
@@ -85,6 +77,9 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     id<NetworkListener> _Nullable _listener;
     id<NetworkAdvertisement> _Nullable _advertisement;
     NSMutableArray<FileSharingConnection *> *_connections;
+    NSMapTable<FileSharingConnection *, FileSharingConnectionLog *>
+        *_connectionLogs;
+    NSUInteger _lastConnectionID;
     NSString *_Nullable _clientAddress;
     NSString *_Nullable _deviceName;
     id<ClockTimer> _Nullable _clientTimeoutTimer;
@@ -110,6 +105,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     _snapshotTime = snapshotTime;
     _serverName = [serverName copy];
     _connections = [NSMutableArray new];
+    _connectionLogs = [NSMapTable strongToStrongObjectsMapTable];
 
     return self;
 }
@@ -142,10 +138,12 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
         ^(NSString *name) { [weakSelf didAdvertiseShareName:name]; };
     _advertisement.onFailed = ^(NSError *advertisementError) {
         os_log_error(
-            server_log(), "Advertising failed: %{public}@", advertisementError
+            fileSharingServerLog(),
+            "Advertising failed: %{public}@",
+            advertisementError
         );
     };
-    os_log(server_log(), "Listening on port %d", _listener.port);
+    os_log(fileSharingServerLog(), "Listening on port %d", _listener.port);
     [self enterWaitingForClient];
     return YES;
 }
@@ -153,6 +151,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 
 - (void)stop;
 {
+    [self logStop];
     [_clientTimeoutTimer cancel];
     _clientTimeoutTimer = nil;
     [_advertisement close];
@@ -162,6 +161,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 
     NSArray<FileSharingConnection *> *connections = [_connections copy];
     [_connections removeAllObjects];
+    [_connectionLogs removeAllObjects];
     for (FileSharingConnection *connection in connections) {
         connection.delegate = nil;
         [connection close];
@@ -172,9 +172,34 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 }
 
 
+- (void)logStop;
+{
+    if (!_listener) return;
+    [self logDeviceDisconnectedBecause:@"sharing stopped"];
+    os_log(
+        fileSharingServerLog(),
+        "Stopped listening with %lu connections open",
+        _connections.count
+    );
+}
+
+
+- (void)logDeviceDisconnectedBecause:(NSString *)reason;
+{
+    if (!_deviceName) return;
+    os_log(
+        fileSharingServerLog(),
+        "Device %{public}@ at %{public}@ disconnected: %{public}@",
+        _deviceName,
+        _clientAddress,
+        reason
+    );
+}
+
+
 - (void)didAdvertiseShareName:(NSString *)shareName;
 {
-    os_log(server_log(), "Advertised as %{public}@", shareName);
+    os_log(fileSharingServerLog(), "Advertised as %{public}@", shareName);
     if (_onAdvertised) _onAdvertised(shareName);
 }
 
@@ -182,17 +207,35 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 - (void)accept:(id<NetworkConnection>)connection;
 {
     if (_connections.count >= maxConnections) {
+        os_log_error(
+            fileSharingServerLog(),
+            "Connection from %{public}@ refused: %lu connections are already "
+            "open",
+            connection.clientAddress,
+            _connections.count
+        );
         [connection close];
         return;
     }
     NSUInteger clientConnectionCount =
         [self countOfConnectionsFrom:connection.clientAddress];
     BOOL isOverClientLimit = clientConnectionCount >= maxConnectionsPerClient;
-    [_connections addObject:[[FileSharingConnection alloc]
-                                initWithConnection:connection
-                                             clock:_clock
-                                 isOverClientLimit:isOverClientLimit
-                                          delegate:self]];
+    FileSharingConnection *accepted =
+        [[FileSharingConnection alloc] initWithConnection:connection
+                                                    clock:_clock
+                                        isOverClientLimit:isOverClientLimit
+                                                 delegate:self];
+    [_connections addObject:accepted];
+    [self logOpeningOf:accepted];
+}
+
+
+- (void)logOpeningOf:(FileSharingConnection *)connection;
+{
+    FileSharingConnectionLog *log = [[FileSharingConnectionLog alloc]
+        initWithConnectionID:++_lastConnectionID];
+    [_connectionLogs setObject:log forKey:connection];
+    [log connectionDidOpenFrom:connection.clientAddress];
 }
 
 
@@ -251,6 +294,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 - (void)clientDidTimeOut;
 {
     _clientTimeoutTimer = nil;
+    [self logDeviceDisconnectedBecause:@"its requests stopped"];
     NSArray<FileSharingConnection *> *clientConnections =
         [self connectionsFromClient];
     [self enterWaitingForClient];
@@ -292,34 +336,40 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 #pragma mark - Requests
 
 
-- (nullable NSData *)rejectionOf:(nullable HTTPRequest *)request
-                              on:(FileSharingConnection *)connection;
+- (void)respondOn:(FileSharingConnection *)connection
+       withStatus:(HTTPStatus)status
+             text:(NSString *)text
+          closing:(BOOL)closes;
 {
-    if (connection.isOverClientLimit) {
-        return makeHTTPTextResponse(
-            _serverName, HTTPStatusTooManyRequests, @"Too many connections", YES
-        );
-    }
-    if (!request) {
-        return makeHTTPTextResponse(
-            _serverName, HTTPStatusBadRequest, @"Invalid request", YES
-        );
-    }
+    [[_connectionLogs objectForKey:connection] willRespondWithStatus:status
+                                                                text:text];
+    [connection respond:makeHTTPTextResponse(_serverName, status, text, closes)
+                closing:closes];
+}
+
+
+- (BOOL)didReject:(nullable HTTPRequest *)request
+               on:(FileSharingConnection *)connection;
+{
+    NSString *rejection = nil;
+    HTTPStatus status = HTTPStatusBadRequest;
     BOOL isWaiting = FileSharingServerStateWaitingForClient == _state;
-    if (!isWaiting && ![connection.clientAddress isEqual:_clientAddress]) {
-        return makeHTTPTextResponse(
-            _serverName,
-            HTTPStatusServiceUnavailable,
-            @"Max clients connected",
-            YES
-        );
+    if (connection.isOverClientLimit) {
+        status = HTTPStatusTooManyRequests;
+        rejection = @"Too many connections";
+    } else if (!request) {
+        rejection = @"Invalid request";
+    } else if (!isWaiting && ![connection.clientAddress isEqual:_clientAddress])
+    {
+        status = HTTPStatusServiceUnavailable;
+        rejection = @"Max clients connected";
+    } else if (!device_name(request.userAgent)) {
+        rejection = @"Missing User-Agent header";
     }
-    if (!device_name(request.userAgent)) {
-        return makeHTTPTextResponse(
-            _serverName, HTTPStatusBadRequest, @"Missing User-Agent header", YES
-        );
-    }
-    return nil;
+    if (!rejection) return NO;
+
+    [self respondOn:connection withStatus:status text:rejection closing:YES];
+    return YES;
 }
 
 
@@ -328,22 +378,21 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     BOOL closes = request.closesConnection;
     NSString *allowedMethod = allowed_method(request.path);
     if (!allowedMethod) {
-        [connection
-            respond:makeHTTPTextResponse(
-                        _serverName, HTTPStatusNotFound, @"Not found", closes
-                    )
-            closing:closes];
+        [self respondOn:connection
+             withStatus:HTTPStatusNotFound
+                   text:@"Not found"
+                closing:closes];
     } else if (![request.method isEqual:allowedMethod]) {
-        [connection respond:makeHTTPTextResponse(
-                                _serverName,
-                                HTTPStatusMethodNotAllowed,
-                                @"Method not allowed",
-                                closes
-                            )
-                    closing:closes];
+        [self respondOn:connection
+             withStatus:HTTPStatusMethodNotAllowed
+                   text:@"Method not allowed"
+                closing:closes];
     } else if ([request.path isEqual:@"/files"]) {
         [self respondWithFilesTo:request on:connection];
     } else {
+        [[_connectionLogs objectForKey:connection]
+            willRespondWithStatus:HTTPStatusOK
+                             text:nil];
         [connection respond:makeHTTPResponse(
                                 _serverName,
                                 HTTPStatusOK,
@@ -364,13 +413,10 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
     NSArray<TarballEntry *> *entries =
         parseTarballRequest(request, _manifest, _snapshotTime, &error);
     if (!entries) {
-        [connection respond:makeHTTPTextResponse(
-                                _serverName,
-                                HTTPStatusBadRequest,
-                                error.localizedDescription,
-                                closes
-                            )
-                    closing:closes];
+        [self respondOn:connection
+             withStatus:HTTPStatusBadRequest
+                   text:error.localizedDescription
+                closing:closes];
         return;
     }
 
@@ -380,16 +426,19 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
                                           fileSystem:_fileSystem];
     unsigned long long tarballSize = writer.tarballSize;
     if (!tarballSize) {
-        os_log_error(server_log(), "Tarball size cannot be calculated");
-        [connection respond:makeHTTPTextResponse(
-                                _serverName,
-                                HTTPStatusInternalServerError,
-                                @"Tarball failed",
-                                closes
-                            )
-                    closing:closes];
+        os_log_error(
+            fileSharingServerLog(), "Tarball size cannot be calculated"
+        );
+        [self respondOn:connection
+             withStatus:HTTPStatusInternalServerError
+                   text:@"Tarball failed"
+                closing:closes];
         return;
     }
+
+    FileSharingConnectionLog *log = [_connectionLogs objectForKey:connection];
+    [log willRespondWithStatus:HTTPStatusOK text:nil];
+    [log willSendTarballOfSize:tarballSize fileCount:entries.count];
 
     [connection respondWithHeader:makeHTTPResponseHeader(
                                       _serverName,
@@ -409,6 +458,7 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 
 - (void)connectionDidBeginRequest:(FileSharingConnection *)connection;
 {
+    [[_connectionLogs objectForKey:connection] requestDidBegin];
     BOOL isLingering = FileSharingServerStateClientLingering == _state;
     if (isLingering && [self isServingClientOn:connection]) {
         [self stopLingering];
@@ -419,15 +469,18 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 - (void)connection:(FileSharingConnection *)connection
     didReceiveRequest:(nullable HTTPRequest *)request;
 {
-    NSData *rejection = [self rejectionOf:request on:connection];
-    if (rejection) {
-        [connection respond:rejection closing:YES];
-        return;
-    }
+    [[_connectionLogs objectForKey:connection] didReceiveRequest:request];
+    if ([self didReject:request on:connection]) return;
 
     if (FileSharingServerStateWaitingForClient == _state) {
         _clientAddress = connection.clientAddress;
         _deviceName = device_name(request.userAgent);
+        os_log(
+            fileSharingServerLog(),
+            "Device %{public}@ connected from %{public}@",
+            _deviceName,
+            _clientAddress
+        );
         [self enterClientConnected];
     }
     [self respondTo:request on:connection];
@@ -436,12 +489,16 @@ static NSData *_Nullable next_tarball_buffer(TarballWriter *writer)
 
 - (void)connectionDidEndRequest:(FileSharingConnection *)connection;
 {
+    [[_connectionLogs objectForKey:connection] requestDidEnd];
     [self lingerIfClientHasNoActiveRequests];
 }
 
 
 - (void)connectionDidClose:(FileSharingConnection *)connection;
 {
+    [[_connectionLogs objectForKey:connection]
+        connectionDidCloseBecause:connection.closeReason];
+    [_connectionLogs removeObjectForKey:connection];
     [_connections removeObjectIdenticalTo:connection];
     [self lingerIfClientHasNoActiveRequests];
 }

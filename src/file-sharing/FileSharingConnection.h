@@ -19,6 +19,20 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NSData *_Nullable (^ResponseBodySource)(void);
 
 
+typedef NS_ENUM(NSInteger, FileSharingConnectionCloseReason) {
+    FileSharingConnectionCloseReasonNotClosed,
+    // `close` was called by the connection's owner.
+    FileSharingConnectionCloseReasonClosedByServer,
+    // The network cannot tell a client that closed from a connection that
+    // failed.
+    FileSharingConnectionCloseReasonClosedByClient,
+    FileSharingConnectionCloseReasonTimedOut,
+    FileSharingConnectionCloseReasonResponseCompleted,
+    FileSharingConnectionCloseReasonResponseBodyFailed,
+    FileSharingConnectionCloseReasonReceivedTooMuchWhileResponding,
+};
+
+
 @protocol FileSharingConnectionDelegate <NSObject>
 
 - (void)connectionDidBeginRequest:(FileSharingConnection *)connection;
@@ -44,6 +58,8 @@ typedef NSData *_Nullable (^ResponseBodySource)(void);
 // True from the first bytes of a request until the last bytes of its
 // response are sent or the connection closes.
 @property (nonatomic, readonly) BOOL hasActiveRequest;
+// Set before the delegate is told that the connection closed.
+@property (nonatomic, readonly) FileSharingConnectionCloseReason closeReason;
 @property (nonatomic, weak, nullable) id<FileSharingConnectionDelegate>
     delegate;
 

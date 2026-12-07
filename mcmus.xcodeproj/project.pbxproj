@@ -1161,6 +1161,8 @@
 				"file-sharing/FileSharing.m",
 				"file-sharing/FileSharingConnection.h",
 				"file-sharing/FileSharingConnection.m",
+				"file-sharing/FileSharingConnectionLog.h",
+				"file-sharing/FileSharingConnectionLog.m",
 				"file-sharing/FileSharingServer.h",
 				"file-sharing/FileSharingServer.m",
 				"file-sharing/FileSharingService.h",
@@ -1175,6 +1177,7 @@
 			);
 			privateHeaders = (
 				"file-sharing/FileSharingConnection.h",
+				"file-sharing/FileSharingConnectionLog.h",
 				"file-sharing/FileSharingServer.h",
 				"file-sharing/FileSharingService.h",
 				"file-sharing/FileSharingThread.h",
@@ -1192,6 +1195,7 @@
 			membershipExceptions = (
 				"file-sharing/FileSharing.m",
 				"file-sharing/FileSharingConnection.m",
+				"file-sharing/FileSharingConnectionLog.m",
 				"file-sharing/FileSharingConnectionTests.m",
 				"file-sharing/FileSharingServer.m",
 				"file-sharing/FileSharingServerTests.m",
