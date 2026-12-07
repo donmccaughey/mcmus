@@ -1583,10 +1583,54 @@ On iOS, the file syncing object shall run each POST `/files` request with a
 shared background URL session configuration so that downloads continue to run
 when the app is suspended or terminated by the system.
 
+When it has enqueued each HTTP POST `/files` request, the file syncing object
+shall handle each response asynchronously by unarchiving the returned tar file.
+
 
 ### Unarchive each tar file
 
+When a HTTP POST `/files` request completes with status code "200 OK", the file
+syncing object shall find the tarball ID associated with the request.
 
+If the associated tarball ID is missing, the file syncing object shall log the
+error and stop processing the response.
+
+If the associated tarball ID does not match an existing tarball list, the file
+syncing object shall log the error and stop processing the response.
+
+The file syncing object shall retrieve the tarball list corresponding to the
+tarball ID.
+
+If the HTTP response does not have status code "200 OK", the file syncing object
+shall stop processing the response.
+
+When a HTTP POST `/files` request completes with status code "200 OK", the file
+syncing object shall extract the returned tar file into the music root directory.
+
+The file syncing object shall update the local manifest with the track metadata
+for each extracted file in the returned tar file.
+
+If it encounters an error extracting a track file from the returned tar file,
+the file syncing object shall stop extraction, leaving the local manifest
+unchanged for the unextracted track files.
+
+When it has finished extraction, the file syncing object shall write the local
+manifest to the local manifest CSV path.
+
+When it has finished extraction, the file syncing object shall add the count of
+the tarball list (irregardless of any extraction failures) to the modified
+tracks subtotal.
+
+When it has finished extraction, the file syncing object shall call the "did
+sync subtotal of total tracks" delegate method with the modified tracks subtotal
+and the modified tracks total as arguments.
+
+When it has finished extraction, the file syncing object shall delete the
+current tarball list.
+
+When there are no tarball lists remaining, the file syncing object shall call
+the "did sync tracks" delegate method with the modified tracks total as the
+argument.
 
 
 # Launch behavior
