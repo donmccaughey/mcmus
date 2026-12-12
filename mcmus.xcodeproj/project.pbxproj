@@ -11,8 +11,6 @@
 		D45A7E0030C1000000000003 /* libfile-sharing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D49BFC4730A26EAF00AED804 /* libfile-sharing.a */; };
 		D45A7E0030C1000000000004 /* libwrappers.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4566B11309F9ECF0013DCF4 /* libwrappers.a */; };
 		D45C7E0030C2000000000003 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
-		D45F1E0030F3000000000001 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
-		D45F1E0030F3000000000002 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
 		D45C7E0030C2000000000004 /* libwrappers.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4566B11309F9ECF0013DCF4 /* libwrappers.a */; };
 		D45E7E0030C3000000000020 /* libfile-transfer.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4F7A00030D1000000000001 /* libfile-transfer.a */; };
 		D45E7E0030C3000000000021 /* libwrappers.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4566B11309F9ECF0013DCF4 /* libwrappers.a */; };
@@ -21,6 +19,8 @@
 		D45E7E0030C3000000000024 /* libtarball.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D47A2B0030B1000000000003 /* libtarball.a */; };
 		D45E7E0030C3000000000025 /* libarchive.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4E7A10030B0000000000002 /* libarchive.a */; };
 		D45E7E0030C3000000000026 /* libxxHash.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4D092A030A4F93D009FBA83 /* libxxHash.a */; };
+		D45F1E0030F3000000000001 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
+		D45F1E0030F3000000000002 /* libfile-syncing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D43DC19330B3C78F00C6052F /* libfile-syncing.a */; };
 		D47A2B0030B1000000000001 /* libtarball.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D47A2B0030B1000000000003 /* libtarball.a */; };
 		D47A2B0030B1000000000022 /* libarchive.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4E7A10030B0000000000002 /* libarchive.a */; };
 		D47A2B0030B1000000000023 /* libwrappers.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D4566B11309F9ECF0013DCF4 /* libwrappers.a */; };
@@ -164,20 +164,6 @@
 			remoteGlobalIDString = D43DC17730B3C78F00C6052F;
 			remoteInfo = "file-syncing";
 		};
-		D45F1E0030F3000000000003 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = D3A5000000000000000000E0 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = D43DC17730B3C78F00C6052F;
-			remoteInfo = "file-syncing";
-		};
-		D45F1E0030F3000000000004 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = D3A5000000000000000000E0 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = D43DC17730B3C78F00C6052F;
-			remoteInfo = "file-syncing";
-		};
 		D45C7E0030C2000000000006 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = D3A5000000000000000000E0 /* Project object */;
@@ -233,6 +219,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = D4D0929930A4F93D009FBA83;
 			remoteInfo = xxHash;
+		};
+		D45F1E0030F3000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D3A5000000000000000000E0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D43DC17730B3C78F00C6052F;
+			remoteInfo = "file-syncing";
+		};
+		D45F1E0030F3000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D3A5000000000000000000E0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D43DC17730B3C78F00C6052F;
+			remoteInfo = "file-syncing";
 		};
 		D47A2B0030B1000000000002 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -2854,16 +2854,6 @@
 			target = D43DC17730B3C78F00C6052F /* file-syncing */;
 			targetProxy = D45C7E0030C2000000000005 /* PBXContainerItemProxy */;
 		};
-		D45F1E0030F3000000000005 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = D43DC17730B3C78F00C6052F /* file-syncing */;
-			targetProxy = D45F1E0030F3000000000003 /* PBXContainerItemProxy */;
-		};
-		D45F1E0030F3000000000006 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = D43DC17730B3C78F00C6052F /* file-syncing */;
-			targetProxy = D45F1E0030F3000000000004 /* PBXContainerItemProxy */;
-		};
 		D45C7E0030C2000000000008 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = D4566B10309F9ECF0013DCF4 /* wrappers */;
@@ -2903,6 +2893,16 @@
 			isa = PBXTargetDependency;
 			target = D4D0929930A4F93D009FBA83 /* xxHash */;
 			targetProxy = D45E7E0030C3000000000036 /* PBXContainerItemProxy */;
+		};
+		D45F1E0030F3000000000005 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D43DC17730B3C78F00C6052F /* file-syncing */;
+			targetProxy = D45F1E0030F3000000000003 /* PBXContainerItemProxy */;
+		};
+		D45F1E0030F3000000000006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D43DC17730B3C78F00C6052F /* file-syncing */;
+			targetProxy = D45F1E0030F3000000000004 /* PBXContainerItemProxy */;
 		};
 		D47A2B0030B100000000000E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
