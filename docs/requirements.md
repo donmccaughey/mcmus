@@ -506,6 +506,13 @@ the player shall remove it from the queue.
 While in playback, the player shall keep the time index in sync with the audio
 wrapper by callback, notification or polling.
 
+While in playback, when the system pauses audio, the player shall update the
+time index to the current playback position, stop audio playback and enter the
+stopped state.
+
+While stopped, when the system resumes audio and while there is a current track,
+the player shall start playing the current track at the time index and enter the
+playback state.
 
 ### Play command
 

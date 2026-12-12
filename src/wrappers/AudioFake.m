@@ -9,6 +9,8 @@
 
 @synthesize onTrackFinished = _onTrackFinished;
 @synthesize onPlaybackPositionChanged = _onPlaybackPositionChanged;
+@synthesize onSystemPaused = _onSystemPaused;
+@synthesize onSystemResumed = _onSystemResumed;
 
 - (instancetype)init
 {
@@ -74,6 +76,20 @@
     _playbackPosition = position;
     if (_onPlaybackPositionChanged) {
         _onPlaybackPositionChanged(position);
+    }
+}
+
+- (void)systemPause
+{
+    if (_onSystemPaused) {
+        _onSystemPaused();
+    }
+}
+
+- (void)systemResume
+{
+    if (_onSystemResumed) {
+        _onSystemResumed();
     }
 }
 

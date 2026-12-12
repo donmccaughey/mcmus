@@ -315,6 +315,81 @@
     XCTAssertEqual(changes.count, 0UL);
 }
 
+- (void)testSystemPauseInPlaybackRecordsPositionAndStops
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    NotificationCounter *changes =
+        [[NotificationCounter alloc] initWithName:Player.didChangeNotification
+                                           object:player];
+    _audio.playbackPosition = 12.5;
+    [_audio systemPause];
+    XCTAssertEqualObjects(_audio.calls, @[AudioFakeCall.stop]);
+    XCTAssertEqual(player.timeIndex, 12.5);
+    XCTAssertFalse(player.isPlaying);
+    XCTAssertEqual(changes.count, 1UL);
+}
+
+- (void)testSystemPauseIsIgnoredWhileStopped
+{
+    Player *player = [self makePlayer:@[_first]];
+    NotificationCounter *changes =
+        [[NotificationCounter alloc] initWithName:Player.didChangeNotification
+                                           object:player];
+    [_audio systemPause];
+    XCTAssertEqual(_audio.calls.count, 0UL);
+    XCTAssertEqual(changes.count, 0UL);
+}
+
+- (void)testSystemResumeWhileStoppedPlaysCurrentTrackAtTimeIndex
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second]];
+    _audio.playbackPosition = 30;
+    [_audio systemPause];
+    [_audio clearCalls];
+    NotificationCounter *changes =
+        [[NotificationCounter alloc] initWithName:Player.didChangeNotification
+                                           object:player];
+    [_audio systemResume];
+    XCTAssertEqualObjects(_audio.calls, @[[AudioFakeCall play:_first.url
+                                                         from:30
+                                                     thenPlay:_second.url]]);
+    XCTAssertTrue(player.isPlaying);
+    XCTAssertEqual(changes.count, 1UL);
+}
+
+- (void)testSystemResumeAfterNextPlaysNewCurrentTrackFromStart
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second, _third]];
+    _audio.playbackPosition = 30;
+    [_audio systemPause];
+    [player next];
+    [_audio clearCalls];
+    [_audio systemResume];
+    XCTAssertEqualObjects(_audio.calls, @[[AudioFakeCall play:_second.url
+                                                         from:0
+                                                     thenPlay:_third.url]]);
+    XCTAssertTrue(player.isPlaying);
+}
+
+- (void)testSystemResumeIsIgnoredWhileQueueIsEmpty
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    [_audio systemPause];
+    [player clear];
+    [_audio clearCalls];
+    [_audio systemResume];
+    XCTAssertEqual(_audio.calls.count, 0UL);
+    XCTAssertFalse(player.isPlaying);
+}
+
+- (void)testSystemResumeIsIgnoredWhileInPlayback
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    [_audio systemResume];
+    XCTAssertEqual(_audio.calls.count, 0UL);
+    XCTAssertTrue(player.isPlaying);
+}
+
 - (void)testFinishedLastTrackPostsDidChange
 {
     Player *player = [self makePlayingPlayer:@[_first]];

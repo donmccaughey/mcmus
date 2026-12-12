@@ -4,6 +4,9 @@
 
 static int32_t const timescale = 600;
 
+static int64_t const systemPauseConfirmationDelay = NSEC_PER_SEC / 4;
+static void *timeControlStatusContext = &timeControlStatusContext;
+
 static NSTimeInterval seconds(CMTime time)
 {
     Float64 value = CMTimeGetSeconds(time);
@@ -18,10 +21,16 @@ static NSTimeInterval seconds(CMTime time)
     AVPlayerItem *_nextItem;
     NSArray<id<NSObject>> *_finishedObservers;
     id _positionObserver;
+    // Together these tell a pause or resume made by the system from the
+    // status changes that follow the wrapper's own commands.
+    BOOL _isPlaybackRequested;
+    BOOL _isSystemPaused;
 }
 
 @synthesize onTrackFinished = _onTrackFinished;
 @synthesize onPlaybackPositionChanged = _onPlaybackPositionChanged;
+@synthesize onSystemPaused = _onSystemPaused;
+@synthesize onSystemResumed = _onSystemResumed;
 
 - (instancetype)init
 {
@@ -36,6 +45,7 @@ static NSTimeInterval seconds(CMTime time)
 #endif
         [self observeFinishedItems];
         [self observePosition];
+        [self observeTimeControlStatus];
     }
     return self;
 }
@@ -48,6 +58,9 @@ static NSTimeInterval seconds(CMTime time)
         [[NSNotificationCenter defaultCenter] removeObserver:observer];
     }
     [_player removeTimeObserver:_positionObserver];
+    [_player removeObserver:self
+                 forKeyPath:@"timeControlStatus"
+                    context:timeControlStatusContext];
 }
 
 - (NSTimeInterval)playbackPosition
@@ -60,6 +73,7 @@ static NSTimeInterval seconds(CMTime time)
     thenPlay:(nullable NSURL *)nextTrackURL
 {
     [self removeAllItems];
+    _isSystemPaused = NO;
     _currentItem = [self insert:trackURL];
     [self replaceNextTrackWith:nextTrackURL];
     // AVPlayer clamps a seek past the end to the item's duration.
@@ -67,6 +81,14 @@ static NSTimeInterval seconds(CMTime time)
 #if TARGET_OS_IOS
     [[AVAudioSession sharedInstance] setActive:YES error:NULL];
 #endif
+    [self requestPlayback];
+}
+
+// The queue player reports itself paused while the items are set up, which
+// must not pass for a system pause, so the request is only recorded here.
+- (void)requestPlayback
+{
+    _isPlaybackRequested = YES;
     [_player play];
 }
 
@@ -78,7 +100,18 @@ static NSTimeInterval seconds(CMTime time)
     _nextItem = nextTrackURL ? [self insert:nextTrackURL] : nil;
 }
 
+// Playback the system paused is left untouched: with the items removed the
+// system has nothing to resume, and pausing again withdraws the resume.
 - (void)stop
+{
+    _isPlaybackRequested = NO;
+    if (_isSystemPaused) {
+        return;
+    }
+    [self pauseAndRemoveAllItems];
+}
+
+- (void)pauseAndRemoveAllItems
 {
     [_player pause];
     [self removeAllItems];
@@ -128,6 +161,9 @@ static NSTimeInterval seconds(CMTime time)
     }
     _currentItem = _nextItem;
     _nextItem = nil;
+    if (!_currentItem) {
+        _isPlaybackRequested = NO;
+    }
     if (_onTrackFinished) {
         _onTrackFinished();
     }
@@ -148,6 +184,102 @@ static NSTimeInterval seconds(CMTime time)
 {
     if (_onPlaybackPositionChanged) {
         _onPlaybackPositionChanged(position);
+    }
+}
+
+- (void)observeTimeControlStatus
+{
+    [_player addObserver:self
+              forKeyPath:@"timeControlStatus"
+                 options:0
+                 context:timeControlStatusContext];
+}
+
+- (void
+)observeValueForKeyPath:(nullable NSString *)keyPath
+               ofObject:(nullable id)object
+                 change:(nullable NSDictionary<NSKeyValueChangeKey, id> *)change
+                context:(nullable void *)context
+{
+    if (context != timeControlStatusContext) {
+        [super observeValueForKeyPath:keyPath
+                             ofObject:object
+                               change:change
+                              context:context];
+        return;
+    }
+    if (NSThread.isMainThread) {
+        [self timeControlStatusDidChange];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf timeControlStatusDidChange];
+    });
+}
+
+- (void)timeControlStatusDidChange
+{
+    switch (_player.timeControlStatus) {
+    case AVPlayerTimeControlStatusPaused:
+        if ([self isPausedBySystem]) {
+            [self confirmSystemPauseAfterDelay];
+        }
+        break;
+    case AVPlayerTimeControlStatusPlaying:
+        if (_isSystemPaused) {
+            [self systemDidResume];
+        }
+        break;
+    case AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate: break;
+    }
+}
+
+- (BOOL)isPausedBySystem
+{
+    return _isPlaybackRequested && !_isSystemPaused && _player.currentItem
+        && _player.timeControlStatus == AVPlayerTimeControlStatusPaused
+        && _player.rate == 0;
+}
+
+// When -stop is followed at once by -play:from:thenPlay:, the queue player
+// applies the pause late: for some tens of milliseconds after playback is
+// requested it reports itself paused at rate zero, then recovers by itself.
+// A pause made by the system lasts.
+- (void)confirmSystemPauseAfterDelay
+{
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(
+        dispatch_time(DISPATCH_TIME_NOW, systemPauseConfirmationDelay),
+        dispatch_get_main_queue(),
+        ^{ [weakSelf confirmSystemPause]; }
+    );
+}
+
+- (void)confirmSystemPause
+{
+    if ([self isPausedBySystem]) {
+        [self systemDidPause];
+    }
+}
+
+- (void)systemDidPause
+{
+    _isSystemPaused = YES;
+    if (_onSystemPaused) {
+        _onSystemPaused();
+    }
+}
+
+// The items the system resumed may no longer be what the queue holds, so
+// playback restarts from whatever is current now.
+- (void)systemDidResume
+{
+    _isSystemPaused = NO;
+    _isPlaybackRequested = NO;
+    [self pauseAndRemoveAllItems];
+    if (_onSystemResumed) {
+        _onSystemResumed();
     }
 }
 

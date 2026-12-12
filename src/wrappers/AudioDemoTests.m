@@ -95,4 +95,26 @@
     XCTAssertNotNil(_demo.onPlaybackPositionChanged);
 }
 
+- (void)testSystemPausedHandlerIsSetOnWrappedAudio
+{
+    __block NSUInteger paused = 0;
+    _demo.onSystemPaused = ^{ paused += 1; };
+
+    [_audio systemPause];
+
+    XCTAssertEqual(paused, 1UL);
+    XCTAssertNotNil(_demo.onSystemPaused);
+}
+
+- (void)testSystemResumedHandlerIsSetOnWrappedAudio
+{
+    __block NSUInteger resumed = 0;
+    _demo.onSystemResumed = ^{ resumed += 1; };
+
+    [_audio systemResume];
+
+    XCTAssertEqual(resumed, 1UL);
+    XCTAssertNotNil(_demo.onSystemResumed);
+}
+
 @end

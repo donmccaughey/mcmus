@@ -51,6 +51,30 @@
 }
 
 
+- (void (^_Nullable)(void))onSystemPaused;
+{
+    return _audio.onSystemPaused;
+}
+
+
+- (void)setOnSystemPaused:(void (^_Nullable)(void))onSystemPaused;
+{
+    _audio.onSystemPaused = onSystemPaused;
+}
+
+
+- (void (^_Nullable)(void))onSystemResumed;
+{
+    return _audio.onSystemResumed;
+}
+
+
+- (void)setOnSystemResumed:(void (^_Nullable)(void))onSystemResumed;
+{
+    _audio.onSystemResumed = onSystemResumed;
+}
+
+
 - (void)play:(NSURL *)trackURL
         from:(NSTimeInterval)timeIndex
     thenPlay:(nullable NSURL *)nextTrackURL;

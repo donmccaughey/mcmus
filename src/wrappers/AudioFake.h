@@ -13,6 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)clearCalls;
 - (void)finishCurrentTrack;
 - (void)reportPosition:(NSTimeInterval)position;
+- (void)systemPause;
+- (void)systemResume;
 
 @end
 

@@ -29,6 +29,8 @@
     audio.onPlaybackPositionChanged = ^(NSTimeInterval position) {
         [weakSelf audioPositionDidChangeTo:position];
     };
+    audio.onSystemPaused = ^{ [weakSelf stop]; };
+    audio.onSystemResumed = ^{ [weakSelf play]; };
 
     return self;
 }
