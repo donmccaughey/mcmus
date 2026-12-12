@@ -1583,8 +1583,19 @@ The file syncing object shall run each POST `/files` request with a default URL
 session configuration that allows up to six simultaneous connections to the file
 sharing server.
 
-When it has enqueued each HTTP POST `/files` request, the file syncing object
-shall handle each response asynchronously by unarchiving the returned tar file.
+The file syncing object shall have at most five POST `/files` requests in
+progress at a time, since the timeout of a request runs while the request waits
+for a connection.
+
+The file syncing object shall start POST `/files` requests in order of tarball
+ID.
+
+When a POST `/files` request completes, whether or not it succeeds, the file
+syncing object shall start the request for the next tarball list that has not
+been requested.
+
+The file syncing object shall handle each response asynchronously by
+unarchiving the returned tar file.
 
 
 ### Unarchive each tar file

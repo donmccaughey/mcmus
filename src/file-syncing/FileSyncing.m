@@ -25,7 +25,7 @@ typedef NS_ENUM(NSInteger, Phase) {
 
 // The file sharing server refuses a seventh simultaneous connection from the
 // same client.
-static NSInteger const MaxSimultaneousTasks = 5;
+static NSUInteger const MaxSimultaneousTasks = 5;
 
 
 // delegates also run on _serialQueue
@@ -45,6 +45,8 @@ static NSInteger const MaxSimultaneousTasks = 5;
 - (void)didSyncMoreTracks:(NSUInteger)trackCount;
 
 - (void)getManifest;
+
+- (void)resumePendingDownloads;
 
 - (void)resolveFileShare:(FileShare *)fileShare
              withTimeout:(NSTimeInterval)timeout;
@@ -75,6 +77,8 @@ static NSInteger const MaxSimultaneousTasks = 5;
     NSURLSessionDataTask *_manifestTask;
     NSMutableData *_manifestData;
     FileSyncingState *_state;
+    NSMutableArray<NSNumber *> *_pendingTarballIDs;
+    NSUInteger _resumedDownloadCount;
 }
 
 
@@ -217,33 +221,60 @@ static NSInteger const MaxSimultaneousTasks = 5;
         return;
     }
 
-    // TODO: for hundreds of tarballs, schedule download tasks in batches
-    NSURL *filesURL = _serverURL.filesURL;
-    for (NSNumber *tarballID in _state.tarballs) {
-        NSArray<TrackMetadata *> *tarball = _state.tarballs[tarballID];
-        NSMutableArray<NSArray<NSString *> *> *records =
-            [[NSMutableArray alloc] initWithCapacity:tarball.count + 1];
-        [records addObject:@[@"path"]];
-        for (TrackMetadata *trackMetadata in tarball) {
-            NSArray<NSString *> *record = @[trackMetadata.relativePath];
-            [records addObject:record];
-        }
-
-        NSMutableURLRequest *request =
-            [[NSMutableURLRequest alloc] initWithURL:filesURL];
-        request.HTTPMethod = @"POST";
-        [request setValue:@"text/csv;charset=UTF-8"
-            forHTTPHeaderField:@"Content-Type"];
-        request.HTTPBody = generateCSV(records);
-        NSAssert(request.HTTPBody, @"Expected tarball to be valid CSV");
-
-        NSURLSessionDownloadTask *task =
-            [_session downloadTaskWithRequest:request];
-        task.taskDescription = tarballID.stringValue;
-        [task resume];
-    }
+    NSArray<NSNumber *> *tarballIDs =
+        [_state.tarballs.allKeys sortedArrayUsingSelector:@selector(compare:)];
+    _pendingTarballIDs = [tarballIDs mutableCopy];
+    [self resumePendingDownloads];
 
     // TODO: write _state to working dir
+}
+
+
+// A resumed task's request timeout runs even while the task waits for one of
+// the session's connections, so a task resumed before a connection is free
+// for it can time out without ever reaching the server.
+- (void)resumePendingDownloads;
+{
+    dispatch_assert_queue(_serialQueue);
+
+    while (_pendingTarballIDs.count
+           && _resumedDownloadCount < MaxSimultaneousTasks)
+    {
+        NSNumber *tarballID = _pendingTarballIDs.firstObject;
+        [_pendingTarballIDs removeObjectAtIndex:0];
+        [self resumeDownloadOfTarballWithID:tarballID];
+    }
+}
+
+
+- (void)resumeDownloadOfTarballWithID:(NSNumber *)tarballID;
+{
+    NSURLRequest *request = [self requestForTarball:_state.tarballs[tarballID]];
+    NSURLSessionDownloadTask *task = [_session downloadTaskWithRequest:request];
+    task.taskDescription = tarballID.stringValue;
+    [task resume];
+    ++_resumedDownloadCount;
+}
+
+
+- (NSURLRequest *)requestForTarball:(NSArray<TrackMetadata *> *)tarball;
+{
+    NSMutableArray<NSArray<NSString *> *> *records =
+        [[NSMutableArray alloc] initWithCapacity:tarball.count + 1];
+    [records addObject:@[@"path"]];
+    for (TrackMetadata *trackMetadata in tarball) {
+        NSArray<NSString *> *record = @[trackMetadata.relativePath];
+        [records addObject:record];
+    }
+
+    NSMutableURLRequest *request =
+        [[NSMutableURLRequest alloc] initWithURL:_serverURL.filesURL];
+    request.HTTPMethod = @"POST";
+    [request setValue:@"text/csv;charset=UTF-8"
+        forHTTPHeaderField:@"Content-Type"];
+    request.HTTPBody = generateCSV(records);
+    NSAssert(request.HTTPBody, @"Expected tarball to be valid CSV");
+    return request;
 }
 
 
@@ -418,7 +449,12 @@ static NSInteger const MaxSimultaneousTasks = 5;
     dispatch_assert_queue(_serialQueue);
 
     BOOL isManifestTask = [@"manifest" isEqualToString:task.taskDescription];
-    if (isManifestTask) _manifestTask = nil;
+    if (isManifestTask) {
+        _manifestTask = nil;
+    } else {
+        --_resumedDownloadCount;
+        [self resumePendingDownloads];
+    }
 
     if (error) {
         [self didFailWithError:error];
