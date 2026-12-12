@@ -257,11 +257,32 @@
     [player.queue add:_second];
     XCTAssertEqualObjects(_audio.calls, @[[AudioFakeCall
                                             replaceNextTrack:_second.url]]);
+}
+
+- (void)testTrackAddedBehindAudioNextTrackDoesNotTouchAudio
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second]];
     [player.queue add:_third];
-    XCTAssertEqualObjects(_audio.calls, (@[
-                              [AudioFakeCall replaceNextTrack:_second.url],
-                              [AudioFakeCall replaceNextTrack:_second.url],
-                          ]));
+    XCTAssertEqual(_audio.calls.count, 0UL);
+}
+
+- (void)testTrackAddedAfterFinishedTrackBecomesAudioNextTrack
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second]];
+    [_audio finishCurrentTrack];
+    XCTAssertEqual(_audio.calls.count, 0UL);
+    [player.queue add:_second];
+    XCTAssertEqualObjects(_audio.calls, @[[AudioFakeCall
+                                            replaceNextTrack:_second.url]]);
+}
+
+- (void)testTrackAddedBehindAudioNextTrackAfterNextDoesNotTouchAudio
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second, _third]];
+    [player next];
+    [_audio clearCalls];
+    [player.queue add:_first];
+    XCTAssertEqual(_audio.calls.count, 0UL);
 }
 
 - (void)testTrackAddedWhileStoppedDoesNotTouchAudio

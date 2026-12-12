@@ -2,6 +2,9 @@
 
 @implementation Player {
     BOOL _isMutatingQueue;
+    // Replacing the audio wrapper's next track discards what it has preloaded,
+    // so the player remembers what it sent and only replaces on a change.
+    NSURL *_Nullable _audioNextTrackURL;
 }
 
 + (NSNotificationName)didChangeNotification
@@ -49,11 +52,10 @@
 
 - (void)play
 {
-    Track *currentTrack = self.currentTrack;
-    if (!currentTrack || _isPlaying) {
+    if (!self.currentTrack || _isPlaying) {
         return;
     }
-    [_audio play:currentTrack.url from:_timeIndex thenPlay:self.nextTrack.url];
+    [self playCurrentTrackFrom:_timeIndex];
     [self updateIsPlaying:YES];
 }
 
@@ -68,13 +70,12 @@
 
 - (void)back
 {
-    Track *currentTrack = self.currentTrack;
-    if (!currentTrack) {
+    if (!self.currentTrack) {
         return;
     }
     _timeIndex = 0;
     if (_isPlaying) {
-        [_audio play:currentTrack.url from:0 thenPlay:self.nextTrack.url];
+        [self playCurrentTrackFrom:0];
     }
 }
 
@@ -88,9 +89,8 @@
     if (!_isPlaying) {
         return;
     }
-    Track *currentTrack = self.currentTrack;
-    if (currentTrack) {
-        [_audio play:currentTrack.url from:0 thenPlay:self.nextTrack.url];
+    if (self.currentTrack) {
+        [self playCurrentTrackFrom:0];
     } else {
         [self stopAudio];
     }
@@ -106,6 +106,25 @@
     if (_isPlaying) {
         [self stopAudio];
     }
+}
+
+- (void)playCurrentTrackFrom:(NSTimeInterval)timeIndex
+{
+    NSURL *nextTrackURL = self.nextTrack.url;
+    [_audio play:self.currentTrack.url from:timeIndex thenPlay:nextTrackURL];
+    _audioNextTrackURL = nextTrackURL;
+}
+
+- (void)syncAudioNextTrack
+{
+    NSURL *nextTrackURL = self.nextTrack.url;
+    if (nextTrackURL == _audioNextTrackURL ||
+        [nextTrackURL isEqual:_audioNextTrackURL])
+    {
+        return;
+    }
+    [_audio replaceNextTrackWith:nextTrackURL];
+    _audioNextTrackURL = nextTrackURL;
 }
 
 - (void)stopAudio
@@ -138,22 +157,23 @@
     if (!_isPlaying || _isMutatingQueue) {
         return;
     }
-    [_audio replaceNextTrackWith:self.nextTrack.url];
+    [self syncAudioNextTrack];
 }
 
-// The audio wrapper has already moved on to the next track, so only the
-// queue needs to catch up.
+// The audio wrapper has already moved on to the next track, leaving nothing
+// queued after it, so only the queue needs to catch up.
 - (void)audioDidFinishCurrentTrack
 {
     if (!_isPlaying) {
         return;
     }
     _timeIndex = 0;
+    _audioNextTrackURL = nil;
     [self mutateQueue:^{ [self->_queue removeFirst]; }];
     if (_queue.isEmpty) {
         [self updateIsPlaying:NO];
     } else {
-        [_audio replaceNextTrackWith:self.nextTrack.url];
+        [self syncAudioNextTrack];
     }
 }
 
