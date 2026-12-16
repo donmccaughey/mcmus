@@ -9,6 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonatomic, readonly, copy) NSArray<AudioFakeCall *> *calls;
 @property (nonatomic) NSTimeInterval playbackPosition;
+@property (nonatomic) NSTimeInterval currentTrackDuration;
 
 - (void)clearCalls;
 - (void)finishCurrentTrack;

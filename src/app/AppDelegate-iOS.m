@@ -7,6 +7,7 @@
 #include "DemoMode.h"
 #include "FileSyncing.h"
 #include "FileSystemReal.h"
+#include "NowPlayingReal.h"
 #include "PreferencesReal.h"
 
 
@@ -23,6 +24,7 @@ static dispatch_queue_serial_t makeSyncQueue(void)
     id<Clock> _clock;
     id<DNS> _dns;
     id<FileSystem> _fileSystem;
+    id<NowPlaying> _nowPlaying;
     id<Preferences> _preferences;
     dispatch_queue_serial_t _syncQueue;
 }
@@ -45,11 +47,12 @@ static dispatch_queue_serial_t makeSyncQueue(void)
         _audio = demoAudioWrapping(_audio);
         _fileSystem = demoFileSystemWrapping(_fileSystem);
     }
+    _nowPlaying = [NowPlayingReal new];
     _preferences = [PreferencesReal new];
 
     _store = [[MusicLibraryStore alloc] initWithFileSystem:_fileSystem
                                                preferences:_preferences];
-    _player = [[Player alloc] initWithAudio:_audio];
+    _player = [[Player alloc] initWithAudio:_audio nowPlaying:_nowPlaying];
     _syncQueue = makeSyncQueue();
     _syncFlow = [[SyncFlow alloc] initWithStore:_store
                                     serialQueue:_syncQueue

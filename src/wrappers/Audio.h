@@ -5,6 +5,8 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol Audio <NSObject>
 
 @property (nonatomic, readonly) NSTimeInterval playbackPosition;
+// Zero until the audio library has loaded the current track.
+@property (nonatomic, readonly) NSTimeInterval currentTrackDuration;
 @property (nonatomic, copy, nullable) void (^onTrackFinished)(void);
 @property (nonatomic, copy, nullable) void (^onPlaybackPositionChanged)
     (NSTimeInterval position);

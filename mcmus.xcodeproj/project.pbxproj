@@ -901,6 +901,8 @@
 				wrappers/NetworkFake.m,
 				wrappers/NotificationCounter.h,
 				wrappers/NotificationCounter.m,
+				wrappers/NowPlayingFake.h,
+				wrappers/NowPlayingFake.m,
 				wrappers/PreferencesFake.h,
 				wrappers/PreferencesFake.m,
 			);
@@ -913,6 +915,7 @@
 				wrappers/FileSystemFakeErrorMatching.h,
 				wrappers/NetworkFake.h,
 				wrappers/NotificationCounter.h,
+				wrappers/NowPlayingFake.h,
 				wrappers/PreferencesFake.h,
 			);
 			target = D4DEF0BC309FA6D800B3F3CB /* wrappers-fakes */;
@@ -1278,6 +1281,9 @@
 				wrappers/Network.h,
 				wrappers/NetworkReal.h,
 				wrappers/NetworkReal.m,
+				wrappers/NowPlaying.h,
+				wrappers/NowPlayingReal.h,
+				wrappers/NowPlayingReal.m,
 				wrappers/Preferences.h,
 				wrappers/PreferencesReal.h,
 				wrappers/PreferencesReal.m,
@@ -1295,6 +1301,8 @@
 				wrappers/FileSystemReal.h,
 				wrappers/Network.h,
 				wrappers/NetworkReal.h,
+				wrappers/NowPlaying.h,
+				wrappers/NowPlayingReal.h,
 				wrappers/Preferences.h,
 				wrappers/PreferencesReal.h,
 			);

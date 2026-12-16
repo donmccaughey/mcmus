@@ -26,6 +26,12 @@
 }
 
 
+- (NSTimeInterval)currentTrackDuration;
+{
+    return _audio.currentTrackDuration;
+}
+
+
 - (void (^_Nullable)(void))onTrackFinished;
 {
     return _audio.onTrackFinished;

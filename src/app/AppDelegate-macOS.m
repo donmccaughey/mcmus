@@ -9,6 +9,7 @@
 #import "MainWindowController.h"
 #import "MusicLibraryStore.h"
 #import "NetworkReal.h"
+#import "NowPlayingReal.h"
 #import "Player.h"
 #import "PreferencesReal.h"
 #import "RootOption.h"
@@ -19,6 +20,7 @@
     id<Clock> _clock;
     id<FileSystem> _fileSystem;
     id<Network> _network;
+    id<NowPlaying> _nowPlaying;
     id<Preferences> _preferences;
 
     MusicLibraryStore *_store;
@@ -40,12 +42,13 @@
         _audio = demoAudioWrapping(_audio);
         _fileSystem = demoFileSystemWrapping(_fileSystem);
     }
+    _nowPlaying = [NowPlayingReal new];
     _preferences = [PreferencesReal new];
 
     _store = [[MusicLibraryStore alloc] initWithFileSystem:_fileSystem
                                                preferences:_preferences];
     _store.rootOverrideURL = rootOptionURL(NSProcessInfo.processInfo.arguments);
-    _player = [[Player alloc] initWithAudio:_audio];
+    _player = [[Player alloc] initWithAudio:_audio nowPlaying:_nowPlaying];
 
     return self;
 }

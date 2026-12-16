@@ -284,6 +284,39 @@ The audio library shall support gapless playback of `.mp3` and `.m4a` files.
 The **audio wrapper** shall wrap the audio library, exposing high level
 operations in the application domain.
 
+The audio wrapper shall report the duration of the current track in seconds, or
+zero while the audio library has not loaded the current track.
+
+
+## Now playing wrapper
+
+The **system now playing interface** is collectively the places where the system
+shows the track an app is playing and offers controls for it: the lock screen,
+Control Center, the macOS Now Playing menu, media keys and headset buttons.
+
+The **now playing wrapper** shall wrap the system now playing interface.
+
+When given the **show** command, the now playing wrapper shall show the given
+track name, album name, artist name, time index and playback or stopped state
+in the system now playing interface and enable its play, pause, previous track
+and next track controls. It shall also show the given duration unless the
+duration is zero.
+
+When given the **clear** command, the now playing wrapper shall remove the track
+from the system now playing interface and disable its controls.
+
+While showing a track, the now playing wrapper shall report these commands from
+the system now playing interface:
+
+    - **play** when the user gives the system's play command, or its play/pause
+      toggle command while the shown state is stopped
+    - **stop** when the user gives the system's pause or stop command, or its
+      play/pause toggle command while the shown state is playback
+    - **back** when the user gives the system's previous track command
+    - **next** when the user gives the system's next track command
+
+The now playing wrapper shall not offer a control for changing the time index.
+
 
 ## Demo wrappers
 
@@ -466,6 +499,9 @@ end of the current track is invalid and is clamped to the end of the track.
 
 The player shall have an **audio** property that is the audio wrapper.
 
+The player shall have a **now playing** property that is the now playing
+wrapper.
+
 The player shall have a **queue** property that is its queue.
 
 The player shall have a **current track** read-only calculated property that
@@ -569,6 +605,31 @@ and enter the stopped state.
 
 While the queue is empty, the player shall ignore the play, stop, back, next and
 clear commands.
+
+
+### Now playing
+
+While the queue is not empty, when the current track changes, when the player
+enters the playback or stopped state, and when the player is given the back
+command, the player shall give the now playing wrapper the show command with the
+track name, album name and artist name of the current track, its duration, the
+time index and whether the player is in playback.
+
+When the queue becomes empty, the player shall give the now playing wrapper the
+clear command.
+
+The player shall take the duration of the current track from the audio wrapper
+while in playback, show a duration of zero until the audio wrapper reports one,
+and keep the reported duration until the current track changes.
+
+While in playback, when the audio wrapper first reports the duration of the
+current track, the player shall give the now playing wrapper the show command.
+
+While in playback, the player shall not give the now playing wrapper the show
+command only because the time index advanced.
+
+When the now playing wrapper reports the play, stop, back or next command, the
+player shall act as if given that command.
 
 
 # Snapshots

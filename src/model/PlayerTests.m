@@ -2,6 +2,7 @@
 
 #import "AudioFake.h"
 #import "NotificationCounter.h"
+#import "NowPlayingFake.h"
 #import "Player.h"
 #import "Track.h"
 
@@ -13,6 +14,7 @@
     Track *_second;
     Track *_third;
     AudioFake *_audio;
+    NowPlayingFake *_nowPlaying;
 }
 
 - (void)setUp
@@ -32,11 +34,13 @@
                                    artistName:@"Artist"
                                          path:@"/Music/Artist/Album/Third.m4a"];
     _audio = [[AudioFake alloc] init];
+    _nowPlaying = [[NowPlayingFake alloc] init];
 }
 
 - (Player *)makePlayer:(NSArray<Track *> *)tracks
 {
-    Player *player = [[Player alloc] initWithAudio:_audio];
+    Player *player = [[Player alloc] initWithAudio:_audio
+                                        nowPlaying:_nowPlaying];
     for (Track *track in tracks) {
         [player.queue add:track];
     }
@@ -399,6 +403,212 @@
     [_audio finishCurrentTrack];
     XCTAssertFalse(player.isPlaying);
     XCTAssertEqual(changes.count, 1UL);
+}
+
+- (void)testNowPlayingIsNotShownForANewPlayer
+{
+    [self makePlayer:@[]];
+    XCTAssertFalse(_nowPlaying.isShowing);
+    XCTAssertEqual(_nowPlaying.showCount, 0UL);
+}
+
+- (void)testNowPlayingShowsTheFirstQueuedTrackAsStopped
+{
+    [self makePlayer:@[_first, _second]];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"First");
+    XCTAssertEqualObjects(_nowPlaying.albumName, @"Album");
+    XCTAssertEqualObjects(_nowPlaying.artistName, @"Artist");
+    XCTAssertEqual(_nowPlaying.duration, 0.0);
+    XCTAssertEqual(_nowPlaying.timeIndex, 0.0);
+    XCTAssertFalse(_nowPlaying.isPlaying);
+    XCTAssertEqual(_nowPlaying.showCount, 1UL);
+}
+
+- (void)testNowPlayingShowsPlaybackOnPlay
+{
+    Player *player = [self makePlayer:@[_first]];
+    [player play];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"First");
+    XCTAssertTrue(_nowPlaying.isPlaying);
+}
+
+- (void)testNowPlayingShowsTheStoppedTimeIndexOnStop
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    _audio.playbackPosition = 12.5;
+    [player stop];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"First");
+    XCTAssertEqual(_nowPlaying.timeIndex, 12.5);
+    XCTAssertFalse(_nowPlaying.isPlaying);
+}
+
+- (void)testNowPlayingResumesFromTheStoppedTimeIndexOnPlay
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    _audio.playbackPosition = 12.5;
+    [player stop];
+    [player play];
+    XCTAssertEqual(_nowPlaying.timeIndex, 12.5);
+    XCTAssertTrue(_nowPlaying.isPlaying);
+}
+
+- (void)testNowPlayingShowsTimeIndexZeroOnBack
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    [_audio reportPosition:30];
+    [player back];
+    XCTAssertEqual(_nowPlaying.timeIndex, 0.0);
+    XCTAssertTrue(_nowPlaying.isPlaying);
+}
+
+- (void)testNowPlayingShowsTheNextTrackOnNext
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second]];
+    [player next];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"Second");
+    XCTAssertEqual(_nowPlaying.timeIndex, 0.0);
+    XCTAssertTrue(_nowPlaying.isPlaying);
+}
+
+- (void)testNowPlayingShowsTheNextTrackOnNextWhileStopped
+{
+    Player *player = [self makePlayer:@[_first, _second]];
+    [player next];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"Second");
+    XCTAssertFalse(_nowPlaying.isPlaying);
+}
+
+- (void)testNowPlayingShowsTheNextTrackWhenTheCurrentTrackFinishes
+{
+    [self makePlayingPlayer:@[_first, _second]];
+    [_audio reportPosition:30];
+    [_audio finishCurrentTrack];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"Second");
+    XCTAssertEqual(_nowPlaying.timeIndex, 0.0);
+    XCTAssertTrue(_nowPlaying.isPlaying);
+}
+
+- (void)testNowPlayingIsClearedWhenTheLastTrackFinishes
+{
+    [self makePlayingPlayer:@[_first]];
+    [_audio finishCurrentTrack];
+    XCTAssertFalse(_nowPlaying.isShowing);
+    XCTAssertEqual(_nowPlaying.clearCount, 1UL);
+}
+
+- (void)testNowPlayingIsClearedOnNextPastTheLastTrack
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    [player next];
+    XCTAssertFalse(_nowPlaying.isShowing);
+}
+
+- (void)testNowPlayingIsClearedOnClear
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second]];
+    [player clear];
+    XCTAssertFalse(_nowPlaying.isShowing);
+    XCTAssertEqual(_nowPlaying.clearCount, 1UL);
+}
+
+- (void)testNowPlayingIsNotUpdatedWhenTracksAreQueuedBehindTheCurrentTrack
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    NSUInteger showCount = _nowPlaying.showCount;
+    [player.queue add:_second];
+    XCTAssertEqual(_nowPlaying.showCount, showCount);
+}
+
+- (void)testNowPlayingShowsTheDurationOnceTheAudioWrapperReportsIt
+{
+    [self makePlayingPlayer:@[_first]];
+    [_audio reportPosition:0.5];
+    XCTAssertEqual(_nowPlaying.duration, 0.0);
+    _audio.currentTrackDuration = 180;
+    [_audio reportPosition:1];
+    XCTAssertEqual(_nowPlaying.duration, 180.0);
+    XCTAssertEqual(_nowPlaying.timeIndex, 1.0);
+}
+
+- (void)testNowPlayingIsNotUpdatedByOrdinaryPositionChanges
+{
+    [self makePlayingPlayer:@[_first]];
+    _audio.currentTrackDuration = 180;
+    [_audio reportPosition:1];
+    NSUInteger showCount = _nowPlaying.showCount;
+    [_audio reportPosition:1.5];
+    [_audio reportPosition:2];
+    XCTAssertEqual(_nowPlaying.showCount, showCount);
+}
+
+- (void)testNowPlayingKeepsTheDurationAfterStopAndBack
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    _audio.currentTrackDuration = 180;
+    [_audio reportPosition:1];
+    [player stop];
+    _audio.currentTrackDuration = 0;
+    XCTAssertEqual(_nowPlaying.duration, 180.0);
+    [player back];
+    XCTAssertEqual(_nowPlaying.duration, 180.0);
+    [player play];
+    XCTAssertEqual(_nowPlaying.duration, 180.0);
+}
+
+- (void)testNowPlayingShowsADurationLoadedSinceTheLastPositionChangeOnStop
+{
+    Player *player = [self makePlayingPlayer:@[_first]];
+    _audio.currentTrackDuration = 180;
+    [player stop];
+    XCTAssertEqual(_nowPlaying.duration, 180.0);
+}
+
+- (void)testNowPlayingForgetsTheDurationWhenTheCurrentTrackChanges
+{
+    Player *player = [self makePlayingPlayer:@[_first, _second]];
+    _audio.currentTrackDuration = 180;
+    [_audio reportPosition:1];
+    _audio.currentTrackDuration = 0;
+    [player next];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"Second");
+    XCTAssertEqual(_nowPlaying.duration, 0.0);
+}
+
+- (void)testNowPlayingShowsThePreloadedDurationWhenTheCurrentTrackFinishes
+{
+    [self makePlayingPlayer:@[_first, _second]];
+    _audio.currentTrackDuration = 180;
+    [_audio reportPosition:1];
+    _audio.currentTrackDuration = 240;
+    [_audio finishCurrentTrack];
+    XCTAssertEqualObjects(_nowPlaying.trackName, @"Second");
+    XCTAssertEqual(_nowPlaying.duration, 240.0);
+}
+
+- (void)testNowPlayingCommandsRunThePlayerCommands
+{
+    Player *player = [self makePlayer:@[_first, _second]];
+    [_nowPlaying sendPlay];
+    XCTAssertTrue(player.isPlaying);
+    [_audio reportPosition:30];
+    [_nowPlaying sendBack];
+    XCTAssertEqual(player.timeIndex, 0.0);
+    [_nowPlaying sendNext];
+    XCTAssertEqualObjects(player.currentTrack, _second);
+    [_nowPlaying sendStop];
+    XCTAssertFalse(player.isPlaying);
+}
+
+- (void)testNowPlayingFollowsSystemPauseAndResume
+{
+    [self makePlayingPlayer:@[_first]];
+    _audio.playbackPosition = 12.5;
+    [_audio systemPause];
+    XCTAssertFalse(_nowPlaying.isPlaying);
+    XCTAssertEqual(_nowPlaying.timeIndex, 12.5);
+    [_audio systemResume];
+    XCTAssertTrue(_nowPlaying.isPlaying);
+    XCTAssertEqual(_nowPlaying.timeIndex, 12.5);
 }
 
 @end

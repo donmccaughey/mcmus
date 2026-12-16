@@ -57,6 +57,13 @@
                           ]));
 }
 
+- (void)testCurrentTrackDurationIsForwarded
+{
+    _audio.currentTrackDuration = 180;
+
+    XCTAssertEqual(_demo.currentTrackDuration, 180.0);
+}
+
 - (void)testStopIsForwarded
 {
     [_demo stop];

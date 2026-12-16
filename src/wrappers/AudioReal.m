@@ -68,6 +68,11 @@ static NSTimeInterval seconds(CMTime time)
     return seconds(_player.currentTime);
 }
 
+- (NSTimeInterval)currentTrackDuration
+{
+    return _currentItem ? seconds(_currentItem.duration) : 0;
+}
+
 - (void)play:(NSURL *)trackURL
         from:(NSTimeInterval)timeIndex
     thenPlay:(nullable NSURL *)nextTrackURL
